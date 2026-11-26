@@ -15,12 +15,18 @@
 /* Comfortable controls without external fonts or resources. */
 body{font-size:16px}.intro p{font-size:16px}.headingLabel{font-size:12px}.helper{font-size:12px}.sourceFooter{font-size:11px}.field label{font-size:12px}.trackName{font-size:14px}.trackName small{font-size:12px}.exportNote,.privacyNote{font-size:12px;line-height:1.55;color:#a5b4c9}.privacyNote{margin:13px 0 0}.panelNum{display:none}.eyebrow{font-size:12px}.tinyButton{font-size:11px}.editorBar .tinyButton+.tinyButton{margin-left:0}.generateButton{justify-content:center;font-size:13px}.exportButtons button{font-size:13px}.transportText strong{font-size:14px}.transportText span{font-size:12px}.volumeRow{display:flex;align-items:center;gap:14px;margin-top:20px}.volumeRow>label:first-child{font:12px ui-monospace,monospace;color:#a5b4c9}.volumeRow>input{flex:1;min-width:40px}.volumeValue{display:flex;align-items:center;gap:4px;color:var(--accent)}.volumeValue input{width:55px;padding:6px 4px;border:1px solid #3a485b;border-radius:6px;background:#0d1421;color:var(--cream);font-size:14px;text-align:center}.volumeValue span{font-size:12px}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.stats span{font-size:11px}footer{font-size:11px;letter-spacing:.04em}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}@media(max-width:520px){.headingLabel{font-size:11px}.helper{font-size:10px}.exportButtons button{font-size:12px}.stats span{font-size:10px}.sourceFooter{font-size:10px}.volumeRow{gap:10px}}
 
+/* Raw-versus-polished listening stays local and never changes exports. */
+.rawCompare{display:flex;align-items:center;gap:13px;margin-top:17px;color:#a5b4c9;font-size:12px;line-height:1.5}
+.rawCompare button{border:1px solid #64768f;background:#1a2a36;color:#ddf5e5;border-radius:7px;padding:10px 13px;font:700 11px ui-monospace,monospace;white-space:nowrap}
+.rawCompare button:hover,.rawCompare button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);background:#24352a}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #d9ffad;outline-offset:3px}
+@media(max-width:520px){.rawCompare{flex-wrap:wrap;gap:7px}.editorBar{font-size:10px}.rangeEnds{font-size:10px}.trackTitle,.legend{font-size:10px}.helper{font-size:11px}}
 </style>
 </head>
 <body>
   <header class="topbar">
     <div class="brand"><span class="logo" aria-hidden="true">♪</span><span>GLYPH<span class="brandmuted">/</span>BEAT</span></div>
-    <div class="statusTag"><span class="statusDot"></span> OFFLINE ENGINE <span class="edition">· v0.3</span></div>
+    <div class="statusTag"><span class="statusDot"></span> OFFLINE ENGINE <span class="edition">· v0.4 preview</span></div>
   </header>
   <main class="workspace">
     <section class="intro"><div class="eyebrow">TEXT INTO MUSIC</div>
@@ -69,6 +75,7 @@ for (let i = 0; i < 12; i++) {
           <button id="stop" class="stopButton" type="button" aria-label="Stop composition">■</button>
           <div class="transportText"><strong id="transportStatus">Ready to play</strong><span id="playingTime">00:00 / 00:00</span></div>
           <div class="miniLevel" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+        <div class="rawCompare"><button id="rawPreview" type="button" aria-pressed="false">▶ HEAR RAW INPUT</button><span>Compare the original source notes without changing your musical filtering.</span></div>
         <div class="volumeRow"><label for="volume">VOLUME</label><input id="volume" type="range" min="0" max="100" step="1" value="20" aria-label="Volume"><label class="volumeValue"><input id="volumeNumber" type="number" min="0" max="100" step="1" value="20" aria-label="Volume percent"><span>%</span></label></div>
         <div class="progress" id="progress"><div id="progressBar"></div></div>
         <div class="panelHeading trackHeading"><div class="headingLabel"><span class="panelNum">04</span> ARRANGEMENT TRACKS</div><span class="helper">PLAYBACK MIX</span></div>
@@ -160,19 +167,25 @@ for (let i = 0; i < 12; i++) {
       const start = i;
       while (i < chars.length && wordContinue(chars[i])) i++;
       const content = chars.slice(start, i).join('');
-      if (i - start < 3 || i - start > 64) continue;
-      tokens.push({start, end:i, content});
-      counts.set(content, (counts.get(content) || 0) + 1);
+      const canonical = content.normalize('NFC');
+      const canonicalLength = Array.from(canonical).length;
+      if (canonicalLength < 3 || canonicalLength > 64) continue;
+      tokens.push({start, end:i, content, canonical});
+      counts.set(canonical, (counts.get(canonical) || 0) + 1);
     }
     let repeatedTokenOccurrences = 0;
     for (const token of tokens) {
-      const repeatCount = counts.get(token.content);
+      const repeatCount = counts.get(token.canonical);
       if (repeatCount < 2) continue;
       repeatedTokenOccurrences++;
-      const motifId = hashText(token.content).toString(16).padStart(8, '0');
-      for (let pos=0; pos < token.end-token.start; pos++) {
-        locations.set(token.start+pos, {motifId, token:token.content,
-          position:pos, repeatCount});
+      const motifId = hashText(token.canonical).toString(16).padStart(8, '0');
+      const original = Array.from(token.content);
+      for (let pos=0; pos<original.length; pos++) {
+        // Combining characters retain their original source offset, but share
+        // a contour step with the preceding composed character.
+        const canonicalPosition = Array.from(original.slice(0,pos+1).join('').normalize('NFC')).length-1;
+        locations.set(token.start+pos, {motifId, token:token.canonical,
+          position:pos, canonicalPosition, repeatCount});
       }
     }
     return {locations, uniqueMotifs:Array.from(counts.values()).filter(n=>n>1).length,
@@ -233,6 +246,30 @@ for (let i = 0; i < 12; i++) {
     return best;
   }
 
+  /** Select ascending chord inversions without introducing chromatic pitches.
+   * Source-driven chord degrees remain intact; only register/ordering changes.
+   * The filtering control weights continuity against root-position fidelity. */
+  function voiceLeadChord(tonic, scale, degree, count, previous=null, strength=1) {
+    const base=Array.from({length:count},(_,j)=>chordPitch(tonic,scale,degree,48,j));
+    const blend=Number.isFinite(strength)?clamp(strength,0,1):1;
+    let best=base, bestCost=Infinity;
+    for (let inversion=0;inversion<count;inversion++) {
+      const rotated=base.slice(inversion).concat(base.slice(0,inversion).map(p=>p+12));
+      for (const octave of [-12,0,12,24]) {
+        const pitches=rotated.map(p=>p+octave);
+        if (pitches.some((p,j)=>p<43||p>86||(j>0&&p<=pitches[j-1]))) continue;
+        const center=pitches.reduce((a,b)=>a+b,0)/count;
+        const rootDistance=pitches.reduce((sum,p,j)=>sum+Math.abs(p-base[j]),0);
+        const previousDistance=previous?.length===count ?
+          pitches.reduce((sum,p,j)=>sum+Math.abs(p-previous[j]),0) : 0;
+        const cost=Math.abs(center-61)*.16+(pitches.at(-1)-pitches[0])*.055+
+          rootDistance*(1-blend)*.7+previousDistance*blend*1.2;
+        if (cost<bestCost) {bestCost=cost;best=pitches;}
+      }
+    }
+    return best;
+  }
+
   function note(pitch,beat,duration,velocity,track,extra={}) {
     return {pitch: Math.round(clamp(pitch,0,127)), beat:round(Math.max(0,beat)),
       duration:round(Math.max(0.05,duration)), velocity:Math.round(clamp(velocity,1,127)), track, ...extra};
@@ -275,7 +312,7 @@ for (let i = 0; i < 12; i++) {
       // Repeated words recur as the same scale-correct musical phrase, while
       // every occurrence retains its original independent raw data notes.
       const motifBase = motif ? 60 + hash32(hashText(motif.token))%13 : 0;
-      const motifContour = motif ? [0,2,4,5,2,-1,-3,0][motif.position%8] : 0;
+      const motifContour = motif ? [0,2,4,5,2,-1,-3,0][motif.canonicalPosition%8] : 0;
       const motifPitch = motifBase + motifContour;
       const targetPitch = motif ? closestScalePitch(motifPitch,null,tonic,scale,0) :
         closestScalePitch(rawPitch,prev,tonic,scale,0.45+filter*.65);
@@ -301,7 +338,7 @@ for (let i = 0; i < 12; i++) {
     const accompaniment=filter * complexity;
     const progression=style.progression;
     if (accompaniment > .04 && melody.length) {
-      let previousDegree=null;
+      let previousDegree=null, previousVoicing=null;
       for (let bar=0;bar<bars;bar++) {
         const preferred = progression[bar % progression.length] % scale.length;
         // Harmony follows the source-derived melody rather than blindly
@@ -314,9 +351,15 @@ for (let i = 0; i < 12; i++) {
         const chordLength = styleName==='ambient'?3.75:styleName==='electronic'?1.75:3.2;
         const extensionWeight=smoothWeight(accompaniment,.35,.80);
         const pulseWeight=smoothWeight(accompaniment,.45,.80);
-        for (let j=0;j<4;j++) {
-          const pitch=chordPitch(tonic,scale,degree,48,j);
-          const velocity=Math.round(chordVel*(j===3?extensionWeight:1));
+        const chordCount=extensionWeight>.01?4:3;
+        const voicing=voiceLeadChord(tonic,scale,degree,chordCount,
+          previousVoicing,smoothWeight(filter,.12,.90));
+        previousVoicing=voicing;
+        const extensionClass=((chordPitch(tonic,scale,degree,48,3)%12)+12)%12;
+        for (let j=0;j<chordCount;j++) {
+          const pitch=voicing[j];
+          const isExtension=chordCount===4&&((pitch%12)+12)%12===extensionClass;
+          const velocity=Math.round(chordVel*(isExtension?extensionWeight:1));
           if (velocity<1) continue;
           chords.push(note(pitch,barBeat+.01,chordLength,velocity,'chords'));
           const pulseVelocity=Math.round(velocity*.72*pulseWeight);
@@ -355,7 +398,7 @@ for (let i = 0; i < 12; i++) {
       durationSeconds:round(beats*60/bpm,2)}, instruments:{melody:style.melody,chords:style.accompaniment,bass:'triangle'}
     };
   }
-  return {generate,STYLES,NOTE_NAMES,hashText,inScale,getSourceUnits,detectRepeatedTokens,chooseChordDegree};
+  return {generate,STYLES,NOTE_NAMES,hashText,inScale,getSourceUnits,detectRepeatedTokens,chooseChordDegree,voiceLeadChord};
 });
 
 </script>
@@ -729,7 +772,7 @@ for (let i = 0; i < 12; i++) {
   const $ = id => document.getElementById(id);
   const player=new audio.Player();
   let score=null, rendering=false, rafId=null, updateTimer=null;
-  let dirty=false, playRequest=0, starting=false, lastSource='', lastOptions='';
+  let dirty=false, playRequest=0, starting=false, playbackMode=null, lastSource='', lastOptions='';
   let exampleIndex=0;
   const examples=[
     `function fibonacci(n) {\n  if (n <= 1) return n;\n  return fibonacci(n - 1) + fibonacci(n - 2);\n}\n\nfor (let i = 0; i < 12; i++) {\n  console.log(fibonacci(i));\n}`,
@@ -777,6 +820,8 @@ for (let i = 0; i < 12; i++) {
     player.stop(); $('playIcon').textContent='▶'; $('transportStatus').textContent='Ready to play';
     $('play').setAttribute('aria-label','Play composition');
     $('outputStatus').textContent='READY'; $('playhead').style.opacity='0';
+    $('rawPreview').setAttribute('aria-pressed','false');
+    playbackMode=null;
     $('progressBar').style.width='0%';
     document.querySelector('.miniLevel').classList.remove('active');
     if (rafId) {cancelAnimationFrame(rafId);rafId=null;}
@@ -806,6 +851,7 @@ for (let i = 0; i < 12; i++) {
       $('playingTime').textContent='00:00 / '+humanTime(score.stats.durationSeconds);
       $('transportStatus').textContent=score.raw.length?'Ready to play':'Enter some text to compose';
       $('play').disabled=!score.raw.length;
+      $('rawPreview').disabled=!score.raw.length;
       $('midiExport').disabled=!score.raw.length;
       $('wavExport').disabled=rendering||!score.raw.length;
       $('jsonExport').disabled=!score.raw.length;
@@ -816,7 +862,7 @@ for (let i = 0; i < 12; i++) {
         'Score generated locally. '+score.stats.uniqueMotifs+' recurring motif(s) detected. White-outline notes show raw pitches.');
     } catch (e) {
       score=null;
-      for (const id of ['play','midiExport','wavExport','jsonExport']) $(id).disabled=true;
+      for (const id of ['play','rawPreview','midiExport','wavExport','jsonExport']) $(id).disabled=true;
       setMessage('Generation failed: '+e.message,true);
       $('outputStatus').textContent='ERROR';
     }
@@ -824,6 +870,12 @@ for (let i = 0; i < 12; i++) {
   function freshScore() {
     if (dirty || lastSource!==$('sourceText').value || lastOptions!==JSON.stringify(options())) regenerate();
     return score && score.raw.length ? score : null;
+  }
+  // Strip source-bearing metadata from the raw preview score, not only exports.
+  function rawPreviewScore(full) {
+    return {bpm:full.bpm,beats:full.beats,instruments:{melody:full.instruments.melody},
+      tracks:{melody:full.raw.map(n=>({pitch:n.pitch,beat:n.beat,duration:n.duration,
+        velocity:n.velocity,track:'melody'})),chords:[],bass:[],drums:[]}};
   }
   function roundedRect(c,x,y,w,h,r) {
     w=Math.max(1,w);h=Math.max(1,h);r=Math.max(0,Math.min(r,h/2,w/2));
@@ -902,15 +954,25 @@ for (let i = 0; i < 12; i++) {
     $('playingTime').textContent=humanTime(p*score.stats.durationSeconds)+' / '+humanTime(score.stats.durationSeconds);
     rafId=requestAnimationFrame(animate);
   }
-  async function play() {
-    if (player.playing || starting) {halt();return;}
-    if (!freshScore()) return;
+  async function play(raw=false) {
+    const mode=raw?'raw':'composition';
+    if (player.playing || starting) {
+      const same=playbackMode===mode;
+      halt();
+      if (same) return;
+    }
+    const full=freshScore();
+    if (!full) return;
+    const preview=raw?rawPreviewScore(full):full;
     const request=++playRequest;
-    starting=true;$('transportStatus').textContent='Starting audio…';
+    playbackMode=mode;
+    starting=true;$('transportStatus').textContent=raw?'Preparing raw input…':'Starting audio…';
     try {
-      const started=await player.play(score,tracksEnabled(),volume());
+      const started=await player.play(preview,raw?{melody:true}:tracksEnabled(),volume());
       if (request!==playRequest || !started) return;
-      $('playIcon').textContent='■'; $('transportStatus').textContent='Playing composition';
+      $('playIcon').textContent='■';
+      $('transportStatus').textContent=raw?'Playing raw source':'Playing composition';
+      $('rawPreview').setAttribute('aria-pressed',String(raw));
       $('play').setAttribute('aria-label','Stop composition');
       $('outputStatus').textContent='PLAYING';
       document.querySelector('.miniLevel').classList.add('active');
@@ -969,7 +1031,8 @@ for (let i = 0; i < 12; i++) {
       $(name+'Enabled').addEventListener('change',()=>{draw();if(player.playing||starting)halt();});
     }
     $('generate').addEventListener('click',regenerate);
-    $('play').addEventListener('click',play);$('stop').addEventListener('click',halt);
+    $('play').addEventListener('click',()=>play(false));$('stop').addEventListener('click',halt);
+    $('rawPreview').addEventListener('click',()=>play(true));
     $('midiExport').addEventListener('click',exportMidi);
     $('wavExport').addEventListener('click',exportWav);
     $('jsonExport').addEventListener('click',exportJson);

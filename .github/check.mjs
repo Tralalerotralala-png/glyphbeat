@@ -384,9 +384,62 @@ test('combining marks stay inside repeated tokens at original code-point offsets
     for (let position=0;position<chars.length;position++) {
       assert.equal(result.locations.get(2+position).position,position);
       assert.equal(result.locations.get(offset+position).position,position);
-      assert.equal(result.locations.get(offset+position).token,token);
+      assert.equal(result.locations.get(offset+position).token,token.normalize('NFC'));
     }
   }
+});
+
+test('NFC-equivalent words share motif identities without changing their original offsets',()=>{
+  const a='caf\u00e9', b='cafe\u0301';
+  const motifs=detectRepeatedTokens(a+' '+b);
+  assert.equal(motifs.uniqueMotifs,1);
+  assert.equal(motifs.occurrences,2);
+  assert.equal(motifs.locations.get(3).motifId,motifs.locations.get(5).motifId);
+  assert.equal(motifs.locations.get(3).canonicalPosition,3);
+  assert.equal(motifs.locations.get(8).canonicalPosition,3);
+  assert.equal(motifs.locations.get(9).canonicalPosition,3);
+  assert.equal(motifs.locations.get(9).position,4);
+  const result=generate(a+' '+b,{filter:100,complexity:0,key:0,bars:4});
+  const left=result.tracks.melody.filter(n=>n.sourceIndex<4).map(n=>n.pitch);
+  const right=result.tracks.melody.filter(n=>n.sourceIndex>=5).map(n=>n.pitch);
+  assert.deepEqual(left,right.slice(0,4));
+  assert.equal(right[3],right[4]);
+  const raw=generate(a+' '+b,{filter:0,complexity:100,key:0});
+  assert.deepEqual(raw.tracks.melody.map(({pitch,beat,duration,velocity})=>({pitch,beat,duration,velocity})),
+    raw.raw.map(({pitch,beat,duration,velocity})=>({pitch,beat,duration,velocity})));
+  assert.equal(raw.tracks.chords.length,0);
+});
+
+test('inverted chords remain ascending diatonic tones within a usable register',()=>{
+  const {voiceLeadChord}=require('../src/engine.js');
+  for(const style of Object.values(STYLES)) for(let tonic=0;tonic<12;tonic++) {
+    let previous=null;
+    for(const degree of style.progression) {
+      for(const strength of [0,.4,1]) {
+        const chord=voiceLeadChord(tonic,style.scale,degree,3,previous,strength);
+        assert.equal(chord.length,3);
+        assert(chord.every((pitch,i)=>pitch>=43&&pitch<=86&&(i===0||pitch>chord[i-1])));
+        assert(chord.every(p=>style.scale.some(s=>(p-tonic-s)%12===0)));
+        assert.deepEqual(chord,voiceLeadChord(tonic,style.scale,degree,3,previous,strength));
+      }
+      previous=voiceLeadChord(tonic,style.scale,degree,3,previous,1);
+    }
+  }
+});
+
+test('strong voice leading reduces progression jumps without changing source melody',()=>{
+  const {voiceLeadChord}=require('../src/engine.js');
+  const scale=STYLES.classical.scale,degrees=[0,4,5,3,0,4,5,0];
+  const fixed=degrees.map(d=>[0,2,4].map(j=>48+scale[(d+2*j)%scale.length]+12*Math.floor((d+2*j)/scale.length)));
+  let previous=null;
+  const led=degrees.map(d=>previous=voiceLeadChord(0,scale,d,3,previous,1));
+  const movement=arr=>arr.slice(1).reduce((sum,p,i)=>sum+p.reduce((s,x,j)=>s+Math.abs(x-arr[i][j]),0),0);
+  assert(movement(led)<movement(fixed),`expected smoother motion: ${movement(led)} versus ${movement(fixed)}`);
+  const source='for(let x=0;x<8;x++){ if(x%2){ update(x); } }';
+  const a=generate(source,{style:'classical',filter:0,complexity:100,bars:8});
+  const b=generate(source,{style:'classical',filter:100,complexity:100,bars:8});
+  assert.deepEqual(a.tracks.melody,a.raw.map(n=>({...n,track:'melody'})));
+  assert(b.tracks.chords.length>0);
 });
 
 test('dollar-prefixed identifiers retain distinct motifs and source offsets',()=>{
