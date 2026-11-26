@@ -1,0 +1,11 @@
+/*
+!/.gitignore
+!/README.md
+!/LICENSE
+!/index.html
+!/.github/
+/.github/*
+!/.github/check.mjs
+!/.github/workflows/
+/.github/workflows/*
+!/.github/workflows/check.yml
