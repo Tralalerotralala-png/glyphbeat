@@ -257,6 +257,35 @@ test('style and musical sliders control arrangement complexity',()=>{
   assert.ok(layered.tracks.chords.length>0 && layered.tracks.bass.length>0 && layered.tracks.drums.length>0);
   assert.ok(layered.allNotes.length>sparse.allNotes.length);
 });
+test('swing delays the offbeat eighth and interpolates adjacent sixteenths',()=>{
+  const text='x'.repeat(64); // 16 beats, four source units per beat.
+  for (const [style,expected] of [
+    ['jazz',[0,.30,.60,.80]],
+    ['electronic',[0,.2575,.515,.7575]],
+    ['classical',[0,.25,.50,.75]],
+  ]) {
+    const score=generate(text,{style,bars:4,filter:100,complexity:0,key:0});
+    assert.equal(score.tracks.melody.length,64);
+    for(let i=0;i<64;i++) {
+      const target=Math.floor(i/4)+expected[i%4];
+      assert.ok(Math.abs(score.tracks.melody[i].beat-target)<1e-8,
+        `${style}: incorrect swung subdivision ${i}`);
+    }
+  }
+});
+test('swing blends from raw timing without changing the raw source mapping',()=>{
+  const source='x'.repeat(64), options={style:'jazz',bars:4,complexity:0,key:0};
+  const raw=generate(source,{...options,filter:0});
+  const full=generate(source,{...options,filter:100});
+  const half=generate(source,{...options,filter:50});
+  assert.deepEqual(full.raw,raw.raw);
+  assert.deepEqual(half.raw,raw.raw);
+  for(let i=0;i<64;i++) {
+    assert.equal(raw.tracks.melody[i].beat,raw.raw[i].beat);
+    const expected=(raw.raw[i].beat+full.tracks.melody[i].beat)/2;
+    assert.ok(Math.abs(half.tracks.melody[i].beat-expected)<=.00011);
+  }
+});
 test('long source samples beginning and end',()=>{
   const src='abc'.repeat(200)+'Ω';
   const sampled=getSourceUnits(src,64);
@@ -268,6 +297,47 @@ function decodeVlq(data,pos) {
   do { b=data[pos+n];value=(value<<7)|(b&127);n++;assert.ok(n<=4); } while (b&128);
   return [value,n];
 }
+test('sampled notes retain structural context of skipped delimiters and Unicode offsets',()=>{
+  // Both delimiters fall between anchors at the 64-unit sampling budget.
+  const chars=Array(321).fill('x');
+  chars[1]='🧪'; chars[2]='{'; chars[318]='}';
+  const source=chars.join('');
+  const full=getSourceUnits(source,321);
+  for (const budget of [64,128,160]) {
+    const units=getSourceUnits(source,budget);
+    assert.equal(units.length,budget);
+    assert.equal(units[0].index,0); assert.equal(units.at(-1).index,320);
+    for (const unit of units) {
+      assert.equal(unit.ch,chars[unit.index]);
+      const expected=unit.index>2 && unit.index<=318 ? 1 : 0;
+      assert.equal(unit.depth,expected);
+      assert.equal(unit.depth,full[unit.index].depth);
+    }
+  }
+});
+test('shared raw pitches and velocities are independent of the sampling budget',()=>{
+  const chars=Array(321).fill('x'); chars[2]='{'; chars[318]='}';
+  const source=chars.join('');
+  const scores=[4,8,16].map(bars=>generate(source,{bars,filter:0,key:0}));
+  const maps=scores.map(s=>new Map(s.raw.map(n=>[n.sourceIndex,n])));
+  let compared=0;
+  for (const [index,note] of maps[0]) for (const other of maps.slice(1)) {
+    const match=other.get(index);
+    if (match) {
+      assert.equal(note.pitch,match.pitch,'pitch at code-point '+index);
+      assert.equal(note.velocity,match.velocity,'velocity at code-point '+index);
+      if(index>2 && index<318) compared++;
+    }
+  }
+  assert.ok(compared>0);
+});
+test('deep nesting stays saturated until excess opens close; unmatched closers stay at zero',()=>{
+  const text='}'+ '{'.repeat(20)+'x'+'}'.repeat(5)+'y'+'}'.repeat(15)+'z}w';
+  const units=getSourceUnits(text,100);
+  for(const [ch,depth] of [['x',16],['y',15],['z',0],['w',0]]) {
+    assert.equal(units.find(unit=>unit.ch===ch).depth,depth);
+  }
+});
 test('MIDI is valid type-1 file with five independently sized tracks and correct delta times',()=>{
   const score=generate('console.log("HELLO WORLD");',{filter:65,complexity:90});
   const b=exportMidi(score);
@@ -732,14 +802,53 @@ test('finished voices release their own graph before overall playback ends',asyn
   assert.equal(player.graph.sources.size,0);assert.equal(player.graph.nodes.size,3);
   assert.ok(ctx.nodes.filter(n=>['oscillator','filter','panner'].includes(n.kind)).every(n=>n.disconnected));
 });
+function playbackTimers(t) {
+  let next=0;const pending=new Map();
+  t.mock.method(globalThis,'setTimeout',(callback,delay)=>{
+    const id=++next;pending.set(id,{callback,delay});return id;
+  });
+  t.mock.method(globalThis,'clearTimeout',id=>pending.delete(id));
+  function fire(id) {
+    const timer=pending.get(id);assert.ok(timer);pending.delete(id);timer.callback();
+  }
+  return {pending,fire};
+}
 test('natural completion cleans the graph before notifying the UI',async t=>{
   const {contexts}=installAudio(t), player=new Player();t.after(()=>player.stop());
-  let count=0;
-  const finished=new Promise(resolve=>{player.onend=()=>{count++;resolve();};});
-  const score=tone();score.beats=.01;score.tracks.melody[0].beat=0;
-  await player.play(score);await finished;
+  const {pending,fire}=playbackTimers(t);let count=0;
+  player.onend=()=>{assert.equal(player.graph,null);count++;};
+  await player.play(tone());
+  contexts[0].currentTime=player.startedAt+player.duration+.4;
+  fire(player.timeout);
   assert.equal(count,1);assert.equal(player.playing,false);assert.equal(player.timeout,null);
-  assert.ok(contexts[0].nodes.every(n=>n.disconnected));
+  assert.equal(pending.size,0);assert.ok(contexts[0].nodes.every(n=>n.disconnected));
+});
+test('suspended audio clock preserves playback despite repeated wall-clock deadlines',async t=>{
+  const {contexts}=installAudio(t),player=new Player();t.after(()=>player.stop());
+  const {pending,fire}=playbackTimers(t);let count=0;player.onend=()=>count++;
+  await player.play(tone());const ctx=contexts[0],graph=player.graph;
+  ctx.currentTime=player.startedAt+.5;ctx.state='suspended';
+  for(let i=0;i<3;i++) {
+    fire(player.timeout);
+    assert.equal(player.playing,true);assert.equal(player.graph,graph);assert.equal(count,0);
+    assert.equal(pending.size,1);assert.ok(pending.get(player.timeout).delay<=1000);
+  }
+  assert.equal(player.getProgress(),.25);
+  ctx.state='running';ctx.currentTime=player.startedAt+player.duration+.1;
+  fire(player.timeout);assert.equal(player.playing,true,'preserve release tail');
+  ctx.currentTime+=.3;fire(player.timeout);
+  assert.equal(count,1);assert.equal(player.playing,false);assert.equal(pending.size,0);
+  assert.ok(ctx.nodes.every(n=>n.disconnected));
+});
+test('cancelled completion callback cannot end a replacement playback',async t=>{
+  const {contexts}=installAudio(t),player=new Player();t.after(()=>player.stop());
+  const {pending,fire}=playbackTimers(t);let count=0;player.onend=()=>count++;
+  await player.play(tone());fire(player.timeout);
+  const old=pending.get(player.timeout).callback;
+  await player.play(tone(72));const current=player.timeout;
+  old();assert.equal(player.timeout,current);assert.equal(player.playing,true);assert.equal(count,0);
+  contexts[0].state='closed';fire(current);
+  assert.equal(player.playing,false);assert.equal(count,1);assert.equal(pending.size,0);
 });
 test('master volume defaults to 20 percent and supports precise quiet levels and true zero',async t=>{
   const {contexts}=installAudio(t), player=new Player();t.after(()=>player.stop());
@@ -806,6 +915,57 @@ test('WAV encoder preserves silence, stereo layout and signed amplitude limits',
 
 }
 
+// Exercise actual UI event handlers with a deferred audio player and minimal DOM.
+function transportHarness() {
+  const elements=new Map(), pending=[];
+  const values={sourceText:'abc',filter:'65',complexity:'50',style:'cinematic',key:'auto',bpm:'100',bars:'4'};
+  const element=id=>{
+    if (!elements.has(id)) elements.set(id,{value:values[id]??'',checked:true,style:{setProperty(){}},
+      attrs:{},events:{},setAttribute(k,v){this.attrs[k]=v;},addEventListener(k,fn){this.events[k]=fn;},
+      getBoundingClientRect(){return {width:0,height:0};},classList:{add(){},remove(){}}});
+    return elements.get(id);
+  };
+  let player;
+  class FakePlayer {
+    constructor(){player=this;this.playing=false;this.generation=0;}
+    setVolume(){}
+    stop(){this.playing=false;this.generation++;}
+    play(){const generation=this.generation;return new Promise((resolve,reject)=>pending.push({
+      finish:()=>{const active=generation===this.generation; if(active)this.playing=true;resolve(active);},reject}));}
+    getProgress(){return 0;}
+  }
+  const win={TextMusicEngine:modules['../src/engine.js'],TextMusicMidi:modules['../src/midi.js'],
+    TextMusicAudio:{Player:FakePlayer},GlyphbeatExport:modules['../src/score-export.js'],addEventListener(){}};
+  const doc={getElementById:element,querySelector:element};
+  const opening='<script id="glyphbeat-app">',start=appHtml.indexOf(opening)+opening.length;
+  Function('window','document','requestAnimationFrame','cancelAnimationFrame',appHtml.slice(start,appHtml.indexOf('</script>',start)))(win,doc,()=>1,()=>{});
+  return {element,pending,player,click:id=>element(id).events.click()};
+}
+function assertTransport(ui,mode) {
+  assert.equal(ui.element('playIcon').textContent,mode==='composition'?'■':'▶');
+  assert.equal(ui.element('play').attrs['aria-label'],mode==='composition'?'Stop composition':'Play composition');
+  assert.equal(ui.element('rawIcon').textContent,mode==='raw'?'■':'▶');
+  assert.equal(ui.element('rawPreview').attrs['aria-pressed'],String(mode==='raw'));
+}
+test('raw and composition transport buttons show their own active mode during startup and playback',async()=>{
+  const ui=transportHarness();
+  const raw=ui.click('rawPreview');
+  assert.equal(ui.element('rawPreview').attrs['aria-pressed'],'true');
+  ui.pending[0].finish();await raw;assertTransport(ui,'raw');
+  const composition=ui.click('play');assertTransport(ui,'composition');
+  ui.pending[1].finish();await composition;assertTransport(ui,'composition');
+  await ui.click('play');assertTransport(ui,null);
+  assert.equal(ui.player.playing,false);
+});
+test('cancelled and failed audio startup cannot leave either preview button active',async()=>{
+  const ui=transportHarness();
+  const raw=ui.click('rawPreview');await ui.click('rawPreview');assertTransport(ui,null);
+  const composition=ui.click('play');ui.pending[0].finish();await raw;assertTransport(ui,'composition');
+  ui.pending[1].reject(new Error('Synthetic startup failure'));await composition;assertTransport(ui,null);
+  const again=ui.click('rawPreview');ui.pending[2].finish();await again;
+  ui.player.onend();assertTransport(ui,null);
+});
+
 test('privacy rules reject known metadata and source leaks',()=>{ assert.equal(selfTest().ok,true); });
 test('default score export allowlists musical data and never carries input metadata',()=>{
   const sentinel='PRIVATE_SYNTHETIC_SENTINEL_9';
@@ -828,4 +988,13 @@ test('repository layout, runtime network policy, and reachable identities are pr
   assert.equal(report.ok,true,JSON.stringify(report.findings));
   assert.match(appHtml,/connect-src 'none'/);
   assert.doesNotMatch(appHtml,/\b(?:localStorage|sessionStorage|indexedDB)\b/);
+});
+
+// Reflow is verified in a real browser; retain the CSS constraints in CI.
+test('narrow viewport reflow does not impose a fixed root minimum or four-column stats',()=>{
+  const css=appHtml.slice(appHtml.indexOf('<style>'),appHtml.indexOf('</style>'));
+  assert.match(css, /html\s*\{min-width:0\}/);
+  assert.doesNotMatch(css, /html\s*\{[^}]*min-width:\s*[1-9]\d*px/);
+  assert.match(css, /@media\(max-width:360px\)\s*\{\s*\.panelHeading\{white-space:normal;flex-wrap:wrap/);
+  assert.match(css, /\.stats\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
 });

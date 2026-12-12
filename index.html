@@ -10,7 +10,7 @@
   <title>Glyphbeat · Text into music</title>
   <style>
 :root {color-scheme:dark;--bg:#0b0f19;--panel:#141927;--border:#2c3446;--muted:#8590a8;--muted2:#68758d;--cream:#f0efec;--accent:#b7ff86;--cyan:#69d8ce;--purple:#c29bff;--orange:#ffba88;--radius:15px;font-family:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-*{box-sizing:border-box}html{min-width:340px}body{margin:0;background:var(--bg);color:var(--cream);font-size:14px}button,input,textarea,select{font:inherit}button{cursor:pointer}button:disabled{opacity:.48;cursor:not-allowed}.topbar{height:70px;display:flex;align-items:center;justify-content:space-between;padding:0 max(24px,calc((100vw - 1350px)/2));border-bottom:1px solid #222a38;background:rgba(14,19,30,.88)}.brand{display:flex;align-items:center;gap:12px;font-size:14px;font-weight:850;letter-spacing:.09em}.brand small{font-size:9px;color:#8b98aa;font-weight:650;margin-left:8px;letter-spacing:.24em}.brandmuted{color:var(--accent);padding:0 3px}.logo{background:var(--accent);color:#111a16;width:32px;height:32px;border-radius:9px;display:grid;place-items:center;font-size:23px}.statusTag{font-family:ui-monospace,monospace;color:#b4bece;font-size:10px;letter-spacing:.12em}.statusDot{display:inline-block;width:7px;height:7px;background:var(--accent);border-radius:50%;margin-right:7px;box-shadow:0 0 11px #adff8466}.edition{color:var(--muted2)}.workspace{max-width:1380px;margin:auto;padding:51px 27px 28px}.eyebrow,.panelHeading,.rangeEnds,.sourceFooter,.field label,.trackTitle,.legend,.exportNote,footer{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}.eyebrow{font-size:11px;font-weight:700;color:var(--accent);letter-spacing:.17em}.mark{margin:0 7px;color:#697286}.intro{margin-bottom:37px}.intro h1{font-size:clamp(32px,4.2vw,53px);margin:15px 0 12px;letter-spacing:-.052em;font-weight:690;line-height:1.06}.intro h1 em{color:var(--accent);font-style:normal}.intro p{font-size:15px;color:#9eabc0;margin:0;line-height:1.6;max-width:670px}.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}.panel{border:1px solid var(--border);border-radius:var(--radius);background:var(--panel);padding:24px;min-width:0;box-shadow:0 15px 45px #02040830}.panelHeading{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:18px;white-space:nowrap}.headingLabel{font-size:11px;font-weight:750;letter-spacing:.12em;color:#ebebed}.panelNum{color:var(--accent);margin-right:11px;font-weight:600}.helper{color:var(--muted2);font-size:10px}.editorBar{background:#222a39;border:1px solid #354054;border-bottom:none;border-radius:9px 9px 0 0;display:flex;align-items:center;height:39px;padding:0 13px;gap:13px;color:#a3b0c7;font-size:10px;font-family:ui-monospace,Consolas,monospace}.editorLights{display:flex;gap:5px}.editorLights i{width:7px;height:7px;background:#727e93;border-radius:100%}.editorLights i:first-child{background:#fe9885}.editorLights i:nth-child(2){background:#ffd08b}.editorLights i:nth-child(3){background:#a8e6a0}.tinyButton{background:transparent;border:none;color:var(--accent);font-size:10px;margin-left:auto;padding:5px;font-weight:700;letter-spacing:.03em}.tinyButton:hover{text-decoration:underline}textarea{display:block;width:100%;height:222px;resize:vertical;min-height:130px;padding:18px 19px;line-height:1.75;background:#0d1421;border:1px solid #364154;border-radius:0 0 8px 8px;outline:0;color:#c6ddf3;font-size:12.5px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:2}textarea:focus{border-color:#9de778}textarea::placeholder{color:#6f829d}.sourceFooter{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:9px;color:#76859e;margin-top:12px;letter-spacing:.05em}.settingsHeading{margin-top:31px;border-top:1px solid var(--border);padding-top:27px}.sliderGroup{margin:10px 0 25px}.slideTop{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:13px}.slideTop label{display:flex;flex-direction:column;gap:4px}.slideTop strong{font-weight:650;font-size:14px}.slideTop small{color:#8390a9;font-size:11px}.slideValue{font-size:22px;font-weight:650;color:var(--accent);line-height:1}.slideValue span{font-size:12px;margin-left:2px}input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:5px;border-radius:10px;outline:none;background:linear-gradient(to right,var(--accent) var(--fill,65%),#3a4456 var(--fill,65%));cursor:pointer}input[type=range]::-webkit-slider-thumb{appearance:none;width:17px;height:17px;border-radius:50%;background:var(--accent);border:3px solid #161f29;box-shadow:0 0 0 1px #8ddc76}input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--accent);border:3px solid #161f29}.rangeEnds{display:flex;justify-content:space-between;font-size:9px;color:#687a95;margin-top:11px;letter-spacing:.08em}.settingExplanation{background:#1e2a29;border-left:2px solid var(--accent);margin:16px 0 0;padding:10px 12px;color:#b3c6b7;font-size:11px;line-height:1.6}.controlsGrid{display:grid;grid-template-columns:1fr 1fr;gap:16px 13px;margin-top:27px}.field{min-width:0}.field label{font-size:9px;color:#9daac2;display:block;margin-bottom:9px;letter-spacing:.09em}.field select,.field input{background:#1b2434;color:#e6e8ed;border:1px solid #364054;padding:11px 12px;height:42px;border-radius:7px;width:100%;outline:none}.field select:focus,.field input:focus{border-color:var(--accent)}.field select{cursor:pointer}.generateButton{margin-top:26px;background:var(--accent);color:#19221b;border:0;border-radius:8px;height:52px;width:100%;padding:0 19px;display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:850;letter-spacing:.09em;transition:filter .15s}.generateButton:hover{filter:brightness(1.07)}.buttonArrow{font-size:21px}.liveTag{font:750 10px ui-monospace,monospace;letter-spacing:.1em;background:#2b3a2b;color:var(--accent);border:1px solid #527648;padding:6px 9px;border-radius:5px}.trackTitle{margin:10px 0 11px;display:flex;justify-content:space-between;color:#bdc5d3;font-size:10px;letter-spacing:.12em}.trackTitle span:last-child{color:var(--accent)}.visualization{position:relative;height:310px;background:#0c1421;overflow:hidden;border:1px solid #39445b;border-radius:8px}canvas{height:100%;width:100%;display:block}.playhead{position:absolute;top:0;bottom:0;left:0;width:2px;background:var(--accent);box-shadow:0 0 8px #b7ff86a0;opacity:0;pointer-events:none}.legend{display:flex;gap:22px;justify-content:flex-end;padding:12px 0;font-size:9px;letter-spacing:.08em;color:#94a1b6}.legend span{display:flex;align-items:center;gap:6px}.legend i{display:inline-block;width:9px;height:9px;border-radius:2px}.dotMelody{background:var(--accent)}.dotGhost{background:transparent;border:1px solid #6e89a4}.dotChords{background:var(--purple)}.transport{margin-top:9px;display:flex;align-items:center;gap:12px}.playButton,.stopButton{width:43px;height:43px;border-radius:7px;display:grid;place-items:center;border:1px solid #526c4c;background:var(--accent);color:#151d16;font-size:16px}.stopButton{width:40px;background:#252e40;color:#c5d1e7;border-color:#3b465a;font-size:13px}.transportText{display:flex;flex-direction:column;gap:5px;margin-left:4px}.transportText strong{font-size:12px;font-weight:600}.transportText span{font-family:ui-monospace,monospace;color:#8d9bb3;font-size:10px}.miniLevel{display:flex;gap:3px;height:19px;align-items:center;margin-left:auto}.miniLevel i{width:3px;height:7px;border-radius:3px;background:#536c64}.miniLevel i:nth-child(3n){height:13px}.miniLevel i:nth-child(4n){height:18px}.miniLevel.active i{background:var(--accent);animation:bars .35s ease-in-out infinite alternate}.miniLevel.active i:nth-child(2n){animation-delay:.12s}.miniLevel.active i:nth-child(3n){animation-delay:.24s}@keyframes bars{from{transform:scaleY(.35)}to{transform:scaleY(1)}}.progress{height:4px;background:#323c4d;border-radius:8px;margin:17px 0 23px;overflow:hidden}.progress div{height:100%;width:0;background:var(--accent);border-radius:8px}.trackHeading,.exportHeading{border-top:1px solid var(--border);padding-top:22px;padding-bottom:12px}.trackList{display:flex;flex-direction:column}.track{min-height:56px;display:flex;align-items:center;gap:11px;border-bottom:1px solid #293344;cursor:pointer}.trackColor{width:4px;height:32px;border-radius:5px;background:var(--accent)}.chordsColor{background:var(--purple)}.bassColor{background:var(--cyan)}.drumsColor{background:var(--orange)}.trackName{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:610}.trackName small{font-size:10px;color:#8897b0;font-weight:400}.trackCount{margin-left:auto;margin-right:5px;color:#8c9ab0;font:11px ui-monospace,monospace}.track input{position:absolute;opacity:0;width:1px;height:1px}.switch{width:31px;height:18px;background:#455168;border-radius:30px;position:relative;transition:.2s}.switch:before{content:"";width:12px;height:12px;background:#aeb9c9;position:absolute;top:3px;left:3px;border-radius:50%;transition:.2s}.track input:checked + .switch{background:#496e3f}.track input:checked + .switch:before{left:16px;background:var(--accent)}.track input:focus-visible +.switch{outline:2px solid white;outline-offset:3px}.exportHeading{margin-top:26px}.exportButtons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.exportButtons button{padding:14px 7px;font-size:11px;font-weight:750;color:#e8eaf0;background:#202b3c;border:1px solid #3a485b;border-radius:7px;white-space:nowrap}.exportButtons button:hover{border-color:var(--accent);color:var(--accent)}.exportButtons span{font-weight:400;color:#8e9bb2;margin-left:3px}.exportNote{color:#8290a9;font-size:10px;line-height:1.65;min-height:32px;margin:14px 0 0}.stats{border-top:1px solid var(--border);margin-top:17px;padding-top:21px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.stats div{display:flex;flex-direction:column;gap:5px;padding-left:12px;border-left:1px solid #354055}.stats div:first-child{padding-left:0;border:0}.stats strong{font-size:23px;font-weight:630}.stats span{font-size:9px;color:#8292ac;font-family:ui-monospace,monospace;letter-spacing:.09em}footer{color:#66748d;margin-top:32px;text-align:center;font-size:9px;letter-spacing:.10em;line-height:1.6}footer span{color:var(--accent);margin:0 6px}@media(max-width:970px){.layout{grid-template-columns:1fr}.visualization{height:290px}.workspace{padding-top:35px}.intro{margin-bottom:27px}}@media(max-width:520px){.topbar{padding:0 16px;height:59px}.statusTag{font-size:8px}.brand{font-size:11px;gap:6px}.brand small{font-size:7px;margin-left:2px}.logo{width:28px;height:28px}.workspace{padding:27px 11px}.panel{padding:18px 13px}.intro{padding:0 7px}.intro h1{font-size:34px}.intro p{font-size:13px}.helper{font-size:8px}.panelHeading{gap:5px}.headingLabel{font-size:9px}.visualization{height:240px}.legend{gap:10px;font-size:8px}.exportButtons button{font-size:10px}.edition{display:none}.editorBar{font-size:9px}}
+*{box-sizing:border-box}html{min-width:0}body{margin:0;background:var(--bg);color:var(--cream);font-size:14px}button,input,textarea,select{font:inherit}button{cursor:pointer}button:disabled{opacity:.48;cursor:not-allowed}.topbar{height:70px;display:flex;align-items:center;justify-content:space-between;padding:0 max(24px,calc((100vw - 1350px)/2));border-bottom:1px solid #222a38;background:rgba(14,19,30,.88)}.brand{display:flex;align-items:center;gap:12px;font-size:14px;font-weight:850;letter-spacing:.09em}.brand small{font-size:9px;color:#8b98aa;font-weight:650;margin-left:8px;letter-spacing:.24em}.brandmuted{color:var(--accent);padding:0 3px}.logo{background:var(--accent);color:#111a16;width:32px;height:32px;border-radius:9px;display:grid;place-items:center;font-size:23px}.statusTag{font-family:ui-monospace,monospace;color:#b4bece;font-size:10px;letter-spacing:.12em}.statusDot{display:inline-block;width:7px;height:7px;background:var(--accent);border-radius:50%;margin-right:7px;box-shadow:0 0 11px #adff8466}.edition{color:var(--muted2)}.workspace{max-width:1380px;margin:auto;padding:51px 27px 28px}.eyebrow,.panelHeading,.rangeEnds,.sourceFooter,.field label,.trackTitle,.legend,.exportNote,footer{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}.eyebrow{font-size:11px;font-weight:700;color:var(--accent);letter-spacing:.17em}.mark{margin:0 7px;color:#697286}.intro{margin-bottom:37px}.intro h1{font-size:clamp(32px,4.2vw,53px);margin:15px 0 12px;letter-spacing:-.052em;font-weight:690;line-height:1.06}.intro h1 em{color:var(--accent);font-style:normal}.intro p{font-size:15px;color:#9eabc0;margin:0;line-height:1.6;max-width:670px}.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}.panel{border:1px solid var(--border);border-radius:var(--radius);background:var(--panel);padding:24px;min-width:0;box-shadow:0 15px 45px #02040830}.panelHeading{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:18px;white-space:nowrap}.headingLabel{font-size:11px;font-weight:750;letter-spacing:.12em;color:#ebebed}.panelNum{color:var(--accent);margin-right:11px;font-weight:600}.helper{color:var(--muted2);font-size:10px}.editorBar{background:#222a39;border:1px solid #354054;border-bottom:none;border-radius:9px 9px 0 0;display:flex;align-items:center;height:39px;padding:0 13px;gap:13px;color:#a3b0c7;font-size:10px;font-family:ui-monospace,Consolas,monospace}.editorLights{display:flex;gap:5px}.editorLights i{width:7px;height:7px;background:#727e93;border-radius:100%}.editorLights i:first-child{background:#fe9885}.editorLights i:nth-child(2){background:#ffd08b}.editorLights i:nth-child(3){background:#a8e6a0}.tinyButton{background:transparent;border:none;color:var(--accent);font-size:10px;margin-left:auto;padding:5px;font-weight:700;letter-spacing:.03em}.tinyButton:hover{text-decoration:underline}textarea{display:block;width:100%;height:222px;resize:vertical;min-height:130px;padding:18px 19px;line-height:1.75;background:#0d1421;border:1px solid #364154;border-radius:0 0 8px 8px;outline:0;color:#c6ddf3;font-size:12.5px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:2}textarea:focus{border-color:#9de778}textarea::placeholder{color:#6f829d}.sourceFooter{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:9px;color:#76859e;margin-top:12px;letter-spacing:.05em}.settingsHeading{margin-top:31px;border-top:1px solid var(--border);padding-top:27px}.sliderGroup{margin:10px 0 25px}.slideTop{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:13px}.slideTop label{display:flex;flex-direction:column;gap:4px}.slideTop strong{font-weight:650;font-size:14px}.slideTop small{color:#8390a9;font-size:11px}.slideValue{font-size:22px;font-weight:650;color:var(--accent);line-height:1}.slideValue span{font-size:12px;margin-left:2px}input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:5px;border-radius:10px;outline:none;background:linear-gradient(to right,var(--accent) var(--fill,65%),#3a4456 var(--fill,65%));cursor:pointer}input[type=range]::-webkit-slider-thumb{appearance:none;width:17px;height:17px;border-radius:50%;background:var(--accent);border:3px solid #161f29;box-shadow:0 0 0 1px #8ddc76}input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--accent);border:3px solid #161f29}.rangeEnds{display:flex;justify-content:space-between;font-size:9px;color:#687a95;margin-top:11px;letter-spacing:.08em}.settingExplanation{background:#1e2a29;border-left:2px solid var(--accent);margin:16px 0 0;padding:10px 12px;color:#b3c6b7;font-size:11px;line-height:1.6}.controlsGrid{display:grid;grid-template-columns:1fr 1fr;gap:16px 13px;margin-top:27px}.field{min-width:0}.field label{font-size:9px;color:#9daac2;display:block;margin-bottom:9px;letter-spacing:.09em}.field select,.field input{background:#1b2434;color:#e6e8ed;border:1px solid #364054;padding:11px 12px;height:42px;border-radius:7px;width:100%;outline:none}.field select:focus,.field input:focus{border-color:var(--accent)}.field select{cursor:pointer}.generateButton{margin-top:26px;background:var(--accent);color:#19221b;border:0;border-radius:8px;height:52px;width:100%;padding:0 19px;display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:850;letter-spacing:.09em;transition:filter .15s}.generateButton:hover{filter:brightness(1.07)}.buttonArrow{font-size:21px}.liveTag{font:750 10px ui-monospace,monospace;letter-spacing:.1em;background:#2b3a2b;color:var(--accent);border:1px solid #527648;padding:6px 9px;border-radius:5px}.trackTitle{margin:10px 0 11px;display:flex;justify-content:space-between;color:#bdc5d3;font-size:10px;letter-spacing:.12em}.trackTitle span:last-child{color:var(--accent)}.visualization{position:relative;height:310px;background:#0c1421;overflow:hidden;border:1px solid #39445b;border-radius:8px}canvas{height:100%;width:100%;display:block}.playhead{position:absolute;top:0;bottom:0;left:0;width:2px;background:var(--accent);box-shadow:0 0 8px #b7ff86a0;opacity:0;pointer-events:none}.legend{display:flex;gap:22px;justify-content:flex-end;padding:12px 0;font-size:9px;letter-spacing:.08em;color:#94a1b6}.legend span{display:flex;align-items:center;gap:6px}.legend i{display:inline-block;width:9px;height:9px;border-radius:2px}.dotMelody{background:var(--accent)}.dotGhost{background:transparent;border:1px solid #6e89a4}.dotChords{background:var(--purple)}.transport{margin-top:9px;display:flex;align-items:center;gap:12px}.playButton,.stopButton{width:43px;height:43px;border-radius:7px;display:grid;place-items:center;border:1px solid #526c4c;background:var(--accent);color:#151d16;font-size:16px}.stopButton{width:40px;background:#252e40;color:#c5d1e7;border-color:#3b465a;font-size:13px}.transportText{display:flex;flex-direction:column;gap:5px;margin-left:4px}.transportText strong{font-size:12px;font-weight:600}.transportText span{font-family:ui-monospace,monospace;color:#8d9bb3;font-size:10px}.miniLevel{display:flex;gap:3px;height:19px;align-items:center;margin-left:auto}.miniLevel i{width:3px;height:7px;border-radius:3px;background:#536c64}.miniLevel i:nth-child(3n){height:13px}.miniLevel i:nth-child(4n){height:18px}.miniLevel.active i{background:var(--accent);animation:bars .35s ease-in-out infinite alternate}.miniLevel.active i:nth-child(2n){animation-delay:.12s}.miniLevel.active i:nth-child(3n){animation-delay:.24s}@keyframes bars{from{transform:scaleY(.35)}to{transform:scaleY(1)}}.progress{height:4px;background:#323c4d;border-radius:8px;margin:17px 0 23px;overflow:hidden}.progress div{height:100%;width:0;background:var(--accent);border-radius:8px}.trackHeading,.exportHeading{border-top:1px solid var(--border);padding-top:22px;padding-bottom:12px}.trackList{display:flex;flex-direction:column}.track{min-height:56px;display:flex;align-items:center;gap:11px;border-bottom:1px solid #293344;cursor:pointer}.trackColor{width:4px;height:32px;border-radius:5px;background:var(--accent)}.chordsColor{background:var(--purple)}.bassColor{background:var(--cyan)}.drumsColor{background:var(--orange)}.trackName{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:610}.trackName small{font-size:10px;color:#8897b0;font-weight:400}.trackCount{margin-left:auto;margin-right:5px;color:#8c9ab0;font:11px ui-monospace,monospace}.track input{position:absolute;opacity:0;width:1px;height:1px}.switch{width:31px;height:18px;background:#455168;border-radius:30px;position:relative;transition:.2s}.switch:before{content:"";width:12px;height:12px;background:#aeb9c9;position:absolute;top:3px;left:3px;border-radius:50%;transition:.2s}.track input:checked + .switch{background:#496e3f}.track input:checked + .switch:before{left:16px;background:var(--accent)}.track input:focus-visible +.switch{outline:2px solid white;outline-offset:3px}.exportHeading{margin-top:26px}.exportButtons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.exportButtons button{padding:14px 7px;font-size:11px;font-weight:750;color:#e8eaf0;background:#202b3c;border:1px solid #3a485b;border-radius:7px;white-space:nowrap}.exportButtons button:hover{border-color:var(--accent);color:var(--accent)}.exportButtons span{font-weight:400;color:#8e9bb2;margin-left:3px}.exportNote{color:#8290a9;font-size:10px;line-height:1.65;min-height:32px;margin:14px 0 0}.stats{border-top:1px solid var(--border);margin-top:17px;padding-top:21px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.stats div{display:flex;flex-direction:column;gap:5px;padding-left:12px;border-left:1px solid #354055}.stats div:first-child{padding-left:0;border:0}.stats strong{font-size:23px;font-weight:630}.stats span{font-size:9px;color:#8292ac;font-family:ui-monospace,monospace;letter-spacing:.09em}footer{color:#66748d;margin-top:32px;text-align:center;font-size:9px;letter-spacing:.10em;line-height:1.6}footer span{color:var(--accent);margin:0 6px}@media(max-width:970px){.layout{grid-template-columns:1fr}.visualization{height:290px}.workspace{padding-top:35px}.intro{margin-bottom:27px}}@media(max-width:520px){.topbar{padding:0 16px;height:59px}.statusTag{font-size:8px}.brand{font-size:11px;gap:6px}.brand small{font-size:7px;margin-left:2px}.logo{width:28px;height:28px}.workspace{padding:27px 11px}.panel{padding:18px 13px}.intro{padding:0 7px}.intro h1{font-size:34px}.intro p{font-size:13px}.helper{font-size:8px}.panelHeading{gap:5px}.headingLabel{font-size:9px}.visualization{height:240px}.legend{gap:10px;font-size:8px}.exportButtons button{font-size:10px}.edition{display:none}.editorBar{font-size:9px}}
 
 /* Comfortable controls without external fonts or resources. */
 body{font-size:16px}.intro p{font-size:16px}.headingLabel{font-size:12px}.helper{font-size:12px}.sourceFooter{font-size:11px}.field label{font-size:12px}.trackName{font-size:14px}.trackName small{font-size:12px}.exportNote,.privacyNote{font-size:12px;line-height:1.55;color:#a5b4c9}.privacyNote{margin:13px 0 0}.panelNum{display:none}.eyebrow{font-size:12px}.tinyButton{font-size:11px}.editorBar .tinyButton+.tinyButton{margin-left:0}.generateButton{justify-content:center;font-size:13px}.exportButtons button{font-size:13px}.transportText strong{font-size:14px}.transportText span{font-size:12px}.volumeRow{display:flex;align-items:center;gap:14px;margin-top:20px}.volumeRow>label:first-child{font:12px ui-monospace,monospace;color:#a5b4c9}.volumeRow>input{flex:1;min-width:40px}.volumeValue{display:flex;align-items:center;gap:4px;color:var(--accent)}.volumeValue input{width:55px;padding:6px 4px;border:1px solid #3a485b;border-radius:6px;background:#0d1421;color:var(--cream);font-size:14px;text-align:center}.volumeValue span{font-size:12px}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.stats span{font-size:11px}footer{font-size:11px;letter-spacing:.04em}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}@media(max-width:520px){.headingLabel{font-size:11px}.helper{font-size:10px}.exportButtons button{font-size:12px}.stats span{font-size:10px}.sourceFooter{font-size:10px}.volumeRow{gap:10px}}
@@ -21,6 +21,13 @@ body{font-size:16px}.intro p{font-size:16px}.headingLabel{font-size:12px}.helper
 .rawCompare button:hover,.rawCompare button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);background:#24352a}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #d9ffad;outline-offset:3px}
 @media(max-width:520px){.rawCompare{flex-wrap:wrap;gap:7px}.editorBar{font-size:10px}.rangeEnds{font-size:10px}.trackTitle,.legend{font-size:10px}.helper{font-size:11px}}
+/* Keep the workstation readable at narrow widths and browser zoom. */
+@media(max-width:360px){
+  .panelHeading{white-space:normal;flex-wrap:wrap;row-gap:6px}
+  .slideTop{gap:8px}.slideValue{flex-shrink:0}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:16px}
+  .stats div:nth-child(odd){padding-left:0;border:0}
+}
 </style>
 </head>
 <body>
@@ -72,10 +79,10 @@ for (let i = 0; i < 12; i++) {
         <div class="visualization" id="visualContainer"><canvas id="pianoRoll" aria-label="Generated music piano roll. Pale marks show original unfiltered pitches."></canvas><div class="playhead" id="playhead"></div></div>
         <div class="legend"><span><i class="dotMelody"></i> MELODY</span><span><i class="dotGhost"></i> RAW INPUT</span><span><i class="dotChords"></i> HARMONY</span></div>
         <div class="transport"><button id="play" class="playButton" type="button" aria-label="Play composition"><span id="playIcon">▶</span></button>
-          <button id="stop" class="stopButton" type="button" aria-label="Stop composition">■</button>
-          <div class="transportText"><strong id="transportStatus">Ready to play</strong><span id="playingTime">00:00 / 00:00</span></div>
+          <button id="stop" class="stopButton" type="button" aria-label="Stop playback">■</button>
+          <div class="transportText"><strong id="transportStatus" role="status" aria-live="polite">Ready to play</strong><span id="playingTime">00:00 / 00:00</span></div>
           <div class="miniLevel" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
-        <div class="rawCompare"><button id="rawPreview" type="button" aria-pressed="false">▶ HEAR RAW INPUT</button><span>Compare the original source notes without changing your musical filtering.</span></div>
+        <div class="rawCompare"><button id="rawPreview" type="button" aria-pressed="false"><span id="rawIcon" aria-hidden="true">▶</span> HEAR RAW INPUT</button><span>Compare the original source notes without changing your musical filtering.</span></div>
         <div class="volumeRow"><label for="volume">VOLUME</label><input id="volume" type="range" min="0" max="100" step="1" value="20" aria-label="Volume"><label class="volumeValue"><input id="volumeNumber" type="number" min="0" max="100" step="1" value="20" aria-label="Volume percent"><span>%</span></label></div>
         <div class="progress" id="progress"><div id="progressBar"></div></div>
         <div class="panelHeading trackHeading"><div class="headingLabel"><span class="panelNum">04</span> ARRANGEMENT TRACKS</div><span class="helper">PLAYBACK MIX</span></div>
@@ -142,12 +149,21 @@ for (let i = 0; i < 12; i++) {
   }
   function getSourceUnits(text, budget) {
     const chars = Array.from(String(text));
-    if (chars.length <= budget) return chars.map((ch, index) => ({ch, index}));
-    // Sample evenly over the *whole* document instead of silently truncating its end.
+    const count = Math.min(chars.length, budget);
     const out = [];
-    for (let i = 0; i < budget; i++) {
-      const index = Math.floor(i * (chars.length - 1) / Math.max(1,budget-1));
-      out.push({ch: chars[index], index});
+    let cursor=0, depth=0;
+    for (let i=0; i<count; i++) {
+      // Sample evenly over the whole document, but scan every preceding
+      // delimiter so unsampled syntax cannot change a retained note's pitch.
+      const index = count===chars.length ? i :
+        Math.floor(i*(chars.length-1)/Math.max(1,count-1));
+      while (cursor<index) {
+        const ch=chars[cursor++];
+        if (ch==='{' || ch==='(' || ch==='[') depth++;
+        else if (ch==='}' || ch===')' || ch===']') depth=Math.max(0,depth-1);
+      }
+      // Bound the hash contribution, not the underlying nesting counter.
+      out.push({ch:chars[index], index, depth:Math.min(depth,16)});
     }
     return out;
   }
@@ -293,16 +309,15 @@ for (let i = 0; i < 12; i++) {
     const count = units.length;
     const step = count ? beats / count : 1;
     const raw = [], melody = [], chords = [], bass = [], drums = [];
-    let prev = null, nesting=0;
+    let prev = null;
     let structureCount=0, nonWhitespace=0, motifCharacters=0;
 
     for (let i=0;i<count;i++) {
-      const {ch,index} = units[i], type=classify(ch), cp=ch.codePointAt(0);
-      const h=hash32(cp ^ hash32(index + 0x9e3779b9) ^ (nesting << 11));
-      if (/^[{([]$/.test(ch)) nesting = Math.min(nesting+1,16);
+      const {ch,index,depth} = units[i], type=classify(ch), cp=ch.codePointAt(0);
+      const h=hash32(cp ^ hash32(index + 0x9e3779b9) ^ (depth << 11));
       if (type==='structure') structureCount++;
       if (type!=='space') nonWhitespace++;
-      if (type === 'space') { if (/^[})\]]$/.test(ch)) nesting=Math.max(0,nesting-1); continue; }
+      if (type === 'space') continue;
       const rawPitch=43 + (h % 43);
       const jitter=((h >>> 8)%1000/1000 - .5)*Math.min(step*0.67,0.34);
       const rawBeat=clamp(i*step+jitter,0,beats-.06);
@@ -319,7 +334,10 @@ for (let i = 0; i < 12; i++) {
       // Note: tonal correction is gradual; the 0 setting is byte-for-byte raw mapping.
       const pitch=Math.round(rawPitch*(1-filter)+targetPitch*filter);
       const quantized=Math.round((i*step)/.25)*.25;
-      const swing = style.swing * (Math.round(quantized*2)%2 ? .5 : 0);
+      // Stretch the first eighth of each beat and compress the second.
+      // Interpolate sixteenth subdivisions so the groove stays ordered.
+      const phase=quantized-Math.floor(quantized);
+      const swing=style.swing*Math.min(phase,1-phase);
       const targetBeat=clamp(quantized+swing,0,beats-.06);
       const beat=clamp(rawBeat*(1-filter)+targetBeat*filter,0,beats-.06);
       const targetDuration=clamp(Math.round(step*4)/4*.90,Math.min(.17,step),Math.min(1.50,step*1.30));
@@ -330,7 +348,6 @@ for (let i = 0; i < 12; i++) {
       raw.push(note(rawPitch,rawBeat,Math.min(rawDuration,beats-rawBeat),rawVel,'raw',entry));
       melody.push(note(pitch,beat,duration,v,'melody',entry));
       prev=targetPitch;
-      if (/^[})\]]$/.test(ch)) nesting=Math.max(0,nesting-1);
     }
 
     // Backing influence grows with filtering and complexity. Note choices
@@ -674,11 +691,21 @@ for (let i = 0; i < 12; i++) {
       const graph=schedule(context,score,t,enabled,this.volume);
       this.graph=graph;this.sources=Array.from(graph.sources);
       this.startedAt=t;this.duration=score.beats*60/score.bpm;this.playing=true;
-      this.timeout=setTimeout(()=>{
-        if (generation!==this.generation) return;
+      // Wall-clock timers can fire while the audio clock is suspended (for
+      // example when a mobile browser loses audio focus). Do not cut off the
+      // remaining notes or their release tail until audio time has elapsed.
+      const endAt=t+this.duration+.32;
+      const checkCompletion=()=>{
+        if (generation!==this.generation || context!==this.context) return;
+        const remaining=endAt-context.currentTime;
+        if (context.state!=='closed' && remaining>0) {
+          this.timeout=setTimeout(checkCompletion,Math.min(1000,Math.max(100,Math.ceil(remaining*1000))));
+          return;
+        }
         const onend=this.onend;this.stop();
         if (typeof onend==='function') onend();
-      },(this.duration+.4)*1000);
+      };
+      this.timeout=setTimeout(checkCompletion,(this.duration+.4)*1000);
       return true;
     }
     getProgress() {
@@ -815,13 +842,19 @@ for (let i = 0; i < 12; i++) {
       value<100 ? 'Prioritizes harmonic scales, consonant movement, quantized rhythm and structured backing.' :
       'Maximum musical cleanup; the source still determines core note choices and patterns.';
   }
+  // Each preview button toggles its own mode, including pending audio startup.
+  function syncTransportButtons() {
+    const composition=playbackMode==='composition', raw=playbackMode==='raw';
+    $('playIcon').textContent=composition?'■':'▶';
+    $('play').setAttribute('aria-label',composition?'Stop composition':'Play composition');
+    $('rawIcon').textContent=raw?'■':'▶';
+    $('rawPreview').setAttribute('aria-pressed',String(raw));
+  }
   function halt() {
     playRequest++;starting=false;
-    player.stop(); $('playIcon').textContent='▶'; $('transportStatus').textContent='Ready to play';
-    $('play').setAttribute('aria-label','Play composition');
+    player.stop(); $('transportStatus').textContent='Ready to play';
     $('outputStatus').textContent='READY'; $('playhead').style.opacity='0';
-    $('rawPreview').setAttribute('aria-pressed','false');
-    playbackMode=null;
+    playbackMode=null;syncTransportButtons();
     $('progressBar').style.width='0%';
     document.querySelector('.miniLevel').classList.remove('active');
     if (rafId) {cancelAnimationFrame(rafId);rafId=null;}
@@ -965,15 +998,12 @@ for (let i = 0; i < 12; i++) {
     if (!full) return;
     const preview=raw?rawPreviewScore(full):full;
     const request=++playRequest;
-    playbackMode=mode;
+    playbackMode=mode;syncTransportButtons();
     starting=true;$('transportStatus').textContent=raw?'Preparing raw input…':'Starting audio…';
     try {
       const started=await player.play(preview,raw?{melody:true}:tracksEnabled(),volume());
       if (request!==playRequest || !started) return;
-      $('playIcon').textContent='■';
       $('transportStatus').textContent=raw?'Playing raw source':'Playing composition';
-      $('rawPreview').setAttribute('aria-pressed',String(raw));
-      $('play').setAttribute('aria-label','Stop composition');
       $('outputStatus').textContent='PLAYING';
       document.querySelector('.miniLevel').classList.add('active');
       animate();

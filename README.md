@@ -4,7 +4,7 @@ Turn text or code into music, entirely in your browser.
 
 Open **index.html**, enter text, adjust the filtering, then play or export MIDI, WAV, or score JSON. No installation, API key, or network access is needed for the downloaded app.
 
-Five styles, recurring Unicode-aware motifs, voice-led chords, four instrument tracks, and volume control in 1% steps. Filtering at 0% preserves the raw mapping; higher values favor musical structure. **Hear raw input** compares the untreated notes against the current composition without changing your settings.
+Five styles, recurring Unicode-aware motifs, voice-led chords, four instrument tracks, and volume control in 1% steps. Long inputs retain delimiter context even between sampled symbols. Filtering at 0% preserves the raw mapping; higher values favor musical structure. **Hear raw input** compares the untreated notes against the current composition without changing your settings.
 
 Input stays in memory. Exports omit source text and fingerprints. Music is still derived from your input and is not an anonymization method.
 
