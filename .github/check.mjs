@@ -286,11 +286,60 @@ test('swing blends from raw timing without changing the raw source mapping',()=>
     assert.ok(Math.abs(half.tracks.melody[i].beat-expected)<=.00011);
   }
 });
+test('backing hi-hats share melody swing while quarter-beat drum anchors stay fixed',()=>{
+  const text='x'.repeat(64);
+  for (const style of Object.keys(STYLES)) {
+    const settings={style,bars:4,complexity:100,key:0};
+    const full=generate(text,{...settings,filter:100});
+    const partial=generate(text,{...settings,filter:60});
+    const zero=generate(text,{...settings,filter:0});
+    assert.deepEqual(full.raw,zero.raw);
+    assert.deepEqual(partial.raw,zero.raw);
+    assert.equal(zero.tracks.drums.length,0);
+    for (const [score,blend] of [[full,1],[partial,.6]]) {
+      const hats=score.tracks.drums.filter(n=>n.kind==='hat');
+      assert.equal(hats.length,32);
+      for (let i=0;i<hats.length;i++) {
+        const target=i*.5+(i%2 ? STYLES[style].swing*.5*blend : 0);
+        assert.ok(Math.abs(hats[i].beat-target)<.00011,`${style}: hat ${i} out of groove`);
+        if (blend===1) assert.equal(hats[i].beat,full.tracks.melody[i*2].beat);
+        assert.ok(hats[i].beat+hats[i].duration<=score.beats);
+      }
+      const anchors=score.tracks.drums.filter(n=>n.kind!=='hat');
+      assert.deepEqual(anchors.map(n=>n.beat),Array.from({length:16},(_,i)=>i));
+    }
+  }
+});
 test('long source samples beginning and end',()=>{
   const src='abc'.repeat(200)+'Ω';
   const sampled=getSourceUnits(src,64);
   assert.equal(sampled[0].ch,'a');
   assert.equal(sampled.at(-1).ch,'Ω');
+});
+test('sparse nonempty inputs recover missed symbols without collapsing their timing slots',()=>{
+  // All 64 evenly spaced anchors are whitespace; meaningful symbols lie between them.
+  const chars=Array(631).fill(' ');
+  chars[101]='{'; chars[102]='x'; chars[211]='🧪'; chars[501]='}';
+  const source=chars.join('');
+  const units=getSourceUnits(source,64);
+  assert.equal(units.length,64);
+  assert.deepEqual(units.filter(u=>u.ch!==' '),[
+    {ch:'{',index:101,depth:0},{ch:'🧪',index:211,depth:1},{ch:'}',index:501,depth:1}
+  ]);
+  assert.equal(units[10].index,101);
+  assert.equal(units[21].index,211);
+  assert.equal(units[50].index,501);
+  assert.ok(units.every((u,i)=>i===0||u.index>units[i-1].index));
+  const raw=generate(source,{bars:4,filter:0,complexity:100});
+  const filtered=generate(source,{bars:4,filter:100,complexity:100});
+  assert.deepEqual(raw.tracks.melody,raw.raw.map(n=>({...n,track:'melody'})));
+  assert.deepEqual(raw.raw,filtered.raw);
+  assert.deepEqual(raw.raw.map(n=>n.sourceIndex),[101,211,501]);
+  assert.equal(raw.stats.usedCharacters,64);
+  assert.equal(generate(' '.repeat(631),{bars:4}).raw.length,0);
+  // Ordinary inputs with at least one sounding anchor keep their existing mapping.
+  chars[0]='a';
+  assert.deepEqual(getSourceUnits(chars.join(''),64).map(u=>u.index),Array.from({length:64},(_,i)=>i*10));
 });
 function decodeVlq(data,pos) {
   let value=0, n=0, b;
@@ -512,6 +561,25 @@ test('strong voice leading reduces progression jumps without changing source mel
   assert(b.tracks.chords.length>0);
 });
 
+test('bass root releases before the second-half note at every arrangement strength',()=>{
+  const source='synthetic groove groove';
+  for (const style of Object.keys(STYLES)) for (const bars of [4,8,16]) {
+    for (const complexity of [0,5,33,34,65,100]) {
+      const score=generate(source,{style,bars,filter:100,complexity,key:0});
+      const bass=score.tracks.bass;
+      assert.equal(bass.length,complexity===0?0:bars*(complexity>33?2:1));
+      for (let i=0;i<bass.length;i++) {
+        const n=bass[i];
+        const end=n.beat+n.duration;
+        assert.ok(end<=(bass[i+1]?.beat??score.beats)+1e-8,`${style}: overlapping bass notes at ${n.beat}`);
+        if (n.beat%4===0) assert.equal(n.duration,complexity>33?2:Number((1.65+complexity/100*1.5).toFixed(4)));
+        else assert.equal(n.duration,1.6);
+      }
+      assert.deepEqual(score.raw,generate(source,{style,bars,filter:0,complexity,key:0}).raw);
+    }
+  }
+});
+
 test('dollar-prefixed identifiers retain distinct motifs and source offsets',()=>{
   const result=detectRepeatedTokens('🧪 $name $name name name');
   assert.equal(result.uniqueMotifs,2);
@@ -590,7 +658,7 @@ function readMidi(bytes) {
     const end=cursor+8+view.getUint32(cursor+4);
     cursor+=8;
     let tick=0,endTick=null;
-    const events=[];
+    const events=[], controls=[];
     while(cursor<end) {
       tick+=vlq();
       const status=bytes[cursor++];
@@ -600,17 +668,18 @@ function readMidi(bytes) {
         cursor+=length;
       } else {
         const command=status&0xf0;
-        assert.ok([0x80,0x90,0xc0].includes(command));
+        assert.ok([0x80,0x90,0xb0,0xc0].includes(command));
         const first=bytes[cursor++];assert.ok(first<128);
         if(command!==0xc0) {
           const velocity=bytes[cursor++];assert.ok(velocity<128);
-          events.push({tick,command,channel:status&15,pitch:first,velocity});
+          if(command===0xb0) controls.push({tick,channel:status&15,controller:first,value:velocity,beforeNotes:events.length===0});
+          else events.push({tick,command,channel:status&15,pitch:first,velocity});
         }
       }
     }
     assert.equal(cursor,end);
     assert.notEqual(endTick,null);
-    tracks.push({events,endTick});
+    tracks.push({events,controls,endTick});
   }
   assert.equal(cursor,bytes.length);
   return tracks;
@@ -685,6 +754,33 @@ test('MIDI rejects malformed numeric values instead of encoding corrupt status b
   }
   assert.throws(()=>exportMidi({...scoreWith([]),tracks:{melody:{}}}),/MIDI/);
   assert.throws(()=>exportMidi(null),/MIDI/);
+});
+
+test('MIDI score volume sets channel volume before notes without changing their velocity',()=>{
+  const score=generate('pulse pulse pulse',{style:'electronic',filter:100,complexity:100,bars:4});
+  const snapshot=modules['../src/score-export.js'].snapshot;
+  const original=readMidi(exportMidi(score));
+  assert.ok(original.every(t=>t.controls.length===0),'unspecified volume retains previous MIDI behavior');
+  for (const volume of [0,.01,.20,.50,1]) {
+    const copy=snapshot(score,{},volume), before=structuredClone(copy);
+    const tracks=readMidi(exportMidi(copy));
+    assert.deepEqual(tracks[0].controls,[]);
+    for (const [i,channel] of [0,1,2,9].entries()) {
+      const track=tracks[i+1];
+      assert.deepEqual(track.controls,[{tick:0,channel,controller:7,value:Math.round(volume*127),beforeNotes:true}]);
+      assert.deepEqual(track.events,original[i+1].events);
+      assert.equal(track.endTick,original[i+1].endTick);
+    }
+    assert.deepEqual(copy,before);
+  }
+  const muted=readMidi(exportMidi(snapshot(score,{bass:false},0)));
+  assert.deepEqual(muted[3].events,[]);
+  assert.equal(muted[3].controls[0].value,0);
+});
+test('MIDI rejects malformed explicit channel volume',()=>{
+  for(const volume of [-.01,1.01,NaN,Infinity,'0.2',null]) {
+    assert.throws(()=>exportMidi({...scoreWith([]),volume}),/MIDI channel volume/);
+  }
 });
 
 test('MIDI supports the legal maximum four-byte delta without integer overflow',()=>{
@@ -769,6 +865,17 @@ test('stop during a suspended audio resume cannot start delayed playback',async 
   const pending=player.play(tone());player.stop();contexts[0].resumes[0].resolve();
   assert.equal(await pending,false);assert.equal(player.playing,false);
   assert.equal(contexts[0].nodes.length,0);assert.equal(player.timeout,null);
+});
+test('resolved resume without a running audio context cannot start a score',async t=>{
+  const {contexts}=installAudio(t),player=new Player();t.after(()=>player.stop());
+  for (const state of ['closed','suspended','interrupted']) {
+    const pending=player.play(tone()),ctx=contexts.at(-1);
+    ctx.state=state; // change state before the resolved resume continuation
+    await assert.rejects(pending,/Audio context is not running/);
+    assert.equal(player.playing,false);assert.equal(player.graph,null);
+    assert.equal(player.timeout,null);assert.equal(ctx.nodes.length,0);
+  }
+  assert.equal(await player.play(tone()),true,'an explicit retry must work');
 });
 test('only the newest competing play starts, even when resumes resolve out of order',async t=>{
   const {contexts}=installAudio(t,{autoResume:false}), player=new Player();t.after(()=>player.stop());
@@ -906,6 +1013,42 @@ test('mono fallback still connects output and stops cleanly',async t=>{
   const pending=player.play(tone()), ctx=contexts[0];ctx.createStereoPanner=undefined;ctx.resumes[0].resolve();
   assert.equal(await pending,true);assert.ok(ctx.output());player.stop();assert.ok(ctx.nodes.every(n=>n.disconnected));
 });
+test('fast source notes keep their score duration in playback and WAV scheduling',async t=>{
+  const {contexts,offline}=installAudio(t),player=new Player();t.after(()=>player.stop());
+  const generate=require('../src/engine.js').generate;
+  const score=generate('x'.repeat(64),{bars:4,bpm:200,filter:0,complexity:0});
+  const notes=score.tracks.melody;
+  assert.ok(notes.some(n=>n.duration*60/score.bpm<.035),'fixture must include short source notes');
+  await player.play(score);
+  await renderWav(score,{},8000);
+  for (const [ctx,offset] of [[contexts[0],player.startedAt],[offline[0],.05]]) {
+    const oscillators=ctx.nodes.filter(n=>n.kind==='oscillator');
+    assert.equal(oscillators.length,notes.length);
+    for (const [i,n] of notes.entries()) {
+      const oscillator=oscillators[i],gain=ctx.nodes[ctx.nodes.indexOf(oscillator)+1].gain;
+      const end=offset+(n.beat+n.duration)*60/score.bpm;
+      assert.ok(Math.abs(gain.events.at(-1)[2]-end)<1e-9,'envelope end must match score duration');
+      assert.ok(Math.abs(oscillator.stops[0]-(end+.02))<1e-9,'cleanup tail follows the score end');
+    }
+  }
+});
+test('short percussion envelopes never extend beyond their score notes',async t=>{
+  const {contexts,offline}=installAudio(t),player=new Player();t.after(()=>player.stop());
+  const score=percussion();score.bpm=200;
+  for (const n of score.tracks.drums) n.duration=.05;
+  await player.play(score);await renderWav(score,{},8000);
+  for (const [ctx,offset] of [[contexts[0],player.startedAt],[offline[0],.05]]) {
+    const sources=ctx.nodes.filter(n=>n.kind==='oscillator'||n.kind==='buffer-source');
+    assert.equal(sources.length,3);
+    for (const [i,n] of score.tracks.drums.entries()) {
+      const source=sources[i],gain=ctx.nodes[ctx.nodes.indexOf(source)+1].gain;
+      const end=offset+(n.beat+n.duration)*60/score.bpm;
+      assert.ok(Math.abs(gain.events.at(-1)[2]-end)<1e-9,'percussion envelope must respect score duration');
+      assert.ok(Math.abs(source.stops[0]-(end+.01))<1e-9,'only the cleanup tail may follow the score end');
+      if (source.buffer) assert.equal(source.buffer.length,Math.ceil(ctx.sampleRate*n.duration*60/score.bpm));
+    }
+  }
+});
 test('WAV encoder preserves silence, stereo layout and signed amplitude limits',async()=>{
   const b=buffer(2,4,44100);b.getChannelData(0).set([0,-1,1,Infinity]);b.getChannelData(1).set([0,.5,-.5,NaN]);
   const bytes=await encodeWav(b).arrayBuffer(), view=new DataView(bytes);
@@ -916,13 +1059,14 @@ test('WAV encoder preserves silence, stereo layout and signed amplitude limits',
 }
 
 // Exercise actual UI event handlers with a deferred audio player and minimal DOM.
-function transportHarness() {
+function transportHarness({ canvasUnavailable=false } = {}) {
   const elements=new Map(), pending=[];
   const values={sourceText:'abc',filter:'65',complexity:'50',style:'cinematic',key:'auto',bpm:'100',bars:'4'};
   const element=id=>{
     if (!elements.has(id)) elements.set(id,{value:values[id]??'',checked:true,style:{setProperty(){}},
       attrs:{},events:{},setAttribute(k,v){this.attrs[k]=v;},addEventListener(k,fn){this.events[k]=fn;},
-      getBoundingClientRect(){return {width:0,height:0};},classList:{add(){},remove(){}}});
+      getBoundingClientRect(){return canvasUnavailable?{width:300,height:200}:{width:0,height:0};},
+      getContext(){return null;},classList:{add(){},remove(){}}});
     return elements.get(id);
   };
   let player;
@@ -931,15 +1075,17 @@ function transportHarness() {
     setVolume(){}
     stop(){this.playing=false;this.generation++;}
     play(){const generation=this.generation;return new Promise((resolve,reject)=>pending.push({
-      finish:()=>{const active=generation===this.generation; if(active)this.playing=true;resolve(active);},reject}));}
+      finish:()=>{const active=generation===this.generation; if(active)this.playing=true;resolve(active);},failToStart:()=>resolve(false),reject}));}
     getProgress(){return 0;}
   }
   const win={TextMusicEngine:modules['../src/engine.js'],TextMusicMidi:modules['../src/midi.js'],
     TextMusicAudio:{Player:FakePlayer},GlyphbeatExport:modules['../src/score-export.js'],addEventListener(){}};
-  const doc={getElementById:element,querySelector:element};
+  const doc={getElementById:element,querySelector:element,hidden:false,events:{},
+    addEventListener(k,fn){this.events[k]=fn;}};
   const opening='<script id="glyphbeat-app">',start=appHtml.indexOf(opening)+opening.length;
   Function('window','document','requestAnimationFrame','cancelAnimationFrame',appHtml.slice(start,appHtml.indexOf('</script>',start)))(win,doc,()=>1,()=>{});
-  return {element,pending,player,click:id=>element(id).events.click()};
+  return {element,pending,player,click:id=>element(id).events.click(),
+    setHidden(value){doc.hidden=value;doc.events.visibilitychange?.();}};
 }
 function assertTransport(ui,mode) {
   assert.equal(ui.element('playIcon').textContent,mode==='composition'?'■':'▶');
@@ -947,6 +1093,27 @@ function assertTransport(ui,mode) {
   assert.equal(ui.element('rawIcon').textContent,mode==='raw'?'■':'▶');
   assert.equal(ui.element('rawPreview').attrs['aria-pressed'],String(mode==='raw'));
 }
+test('range controls expose percentage values and filter meaning to assistive technology',()=>{
+  const ui=transportHarness();
+  assert.match(appHtml, /<input id="filter"[^>]*aria-describedby="filterDescription"/);
+  assert.equal(ui.element('filter').attrs['aria-valuetext'],'65 percent, balanced interpretation');
+  assert.equal(ui.element('complexity').attrs['aria-valuetext'],'50 percent');
+  assert.equal(ui.element('volume').attrs['aria-valuetext'],'20 percent');
+  for (const [value,meaning] of [[0,'raw mapping'],[1,'light correction'],[30,'light correction'],[31,'balanced interpretation'],[70,'balanced interpretation'],[71,'structured composition'],[99,'structured composition'],[100,'maximum musical filtering']]) {
+    ui.element('filter').value=String(value);ui.element('filter').events.input();
+    assert.equal(ui.element('filter').attrs['aria-valuetext'],`${value} percent, ${meaning}`);
+  }
+  for (const value of [0,100]) {
+    ui.element('complexity').value=String(value);ui.element('complexity').events.input();
+    assert.equal(ui.element('complexity').attrs['aria-valuetext'],`${value} percent`);
+  }
+  ui.element('volumeNumber').events.input({target:{value:'47'}});
+  assert.equal(ui.element('volume').attrs['aria-valuetext'],'47 percent');
+  assert.equal(ui.element('volume').value,47);
+  ui.element('volume').events.input({target:{value:'101'}});
+  assert.equal(ui.element('volume').attrs['aria-valuetext'],'100 percent');
+  assert.equal(ui.element('volumeNumber').value,100);
+});
 test('raw and composition transport buttons show their own active mode during startup and playback',async()=>{
   const ui=transportHarness();
   const raw=ui.click('rawPreview');
@@ -964,6 +1131,100 @@ test('cancelled and failed audio startup cannot leave either preview button acti
   ui.pending[1].reject(new Error('Synthetic startup failure'));await composition;assertTransport(ui,null);
   const again=ui.click('rawPreview');ui.pending[2].finish();await again;
   ui.player.onend();assertTransport(ui,null);
+});
+
+test('a current preview that returns false resets its controls and permits one-click retry',async()=>{
+  const ui=transportHarness();
+  for (const [button,mode] of [['rawPreview','raw'],['play','composition']]) {
+    const pending=ui.click(button);assertTransport(ui,mode);
+    ui.pending.at(-1).failToStart();await pending;
+    assertTransport(ui,null);assert.equal(ui.player.playing,false);
+    assert.equal(ui.element('transportStatus').textContent,'Ready to play');
+    assert.match(ui.element('message').textContent,/Audio playback failed/);
+    assert.equal(ui.element('scoreTitle').textContent,'GENERATIVE SCORE');
+    const retry=ui.click(button);ui.pending.at(-1).finish();await retry;
+    assertTransport(ui,mode);assert.equal(ui.player.playing,true);
+    ui.click('stop');assertTransport(ui,null);
+  }
+});
+
+test('raw comparison uses its own score view and is unaffected by composition mix changes',async()=>{
+  const ui=transportHarness();
+  assert.equal(ui.element('scoreTitle').textContent,'GENERATIVE SCORE');
+  ui.element('melodyEnabled').checked=false;
+  ui.element('melodyEnabled').events.change();
+  const raw=ui.click('rawPreview');
+  assert.equal(ui.element('scoreTitle').textContent,'RAW SOURCE SCORE');
+  assert.equal(ui.element('compositionLegend').hidden,true);
+  assert.equal(ui.element('rawLegend').hidden,false);
+  assert.match(ui.element('pianoRoll').attrs['aria-label'],/Raw source notes/);
+  ui.element('chordsEnabled').checked=false;
+  ui.element('chordsEnabled').events.change();
+  assertTransport(ui,'raw');
+  ui.pending[0].finish();await raw;
+  assert.equal(ui.player.playing,true);
+  ui.element('bassEnabled').checked=false;
+  ui.element('bassEnabled').events.change();
+  assert.equal(ui.player.playing,true);
+  const composition=ui.click('play');
+  assert.equal(ui.element('scoreTitle').textContent,'GENERATIVE SCORE');
+  assert.equal(ui.element('compositionLegend').hidden,false);
+  assert.equal(ui.element('rawLegend').hidden,true);
+  ui.pending[1].finish();await composition;
+  ui.element('drumsEnabled').events.change();
+  assertTransport(ui,null);
+  assert.equal(ui.player.playing,false);
+});
+
+test('backgrounding cancels pending and active previews and requires explicit restart',async()=>{
+  const ui=transportHarness();
+  const pending=ui.click('rawPreview');
+  ui.setHidden(true);assertTransport(ui,null);
+  ui.pending[0].finish();await pending;
+  assert.equal(ui.player.playing,false);
+  await ui.click('play');assert.equal(ui.pending.length,1);
+  ui.setHidden(false);assertTransport(ui,null);
+  assert.equal(ui.pending.length,1);
+  for (const [button,mode] of [['play','composition'],['rawPreview','raw']]) {
+    const next=ui.click(button);ui.pending.at(-1).finish();await next;
+    assertTransport(ui,mode);assert.equal(ui.player.playing,true);
+    const requests=ui.pending.length;
+    ui.setHidden(true);assertTransport(ui,null);
+    assert.equal(ui.player.playing,false);
+    ui.setHidden(false);assertTransport(ui,null);
+    assert.equal(ui.pending.length,requests);
+    assert.equal(ui.player.playing,false);
+  }
+});
+
+test('composition transport requires an enabled nonempty track but raw remains available',async()=>{
+  const ui=transportHarness();
+  const toggle=(name,checked)=>{const el=ui.element(name+'Enabled');el.checked=checked;el.events.change();};
+  ui.element('filter').value='0';ui.click('generate');
+  assert.equal(ui.element('play').disabled,false);
+  toggle('melody',false); // All remaining tracks are empty at zero filtering.
+  assert.equal(ui.element('play').disabled,true);
+  assert.equal(ui.element('rawPreview').disabled,false);
+  assert.equal(ui.element('transportStatus').textContent,'Enable a track with notes to play the composition');
+  await ui.click('play');assert.equal(ui.pending.length,0);
+  const raw=ui.click('rawPreview');ui.pending[0].finish();await raw;
+  toggle('melody',true);
+  assert.equal(ui.element('play').disabled,false);
+  assert.equal(ui.element('transportStatus').textContent,'Playing raw source');
+  toggle('melody',false);
+  assert.equal(ui.element('play').disabled,true);
+  assert.equal(ui.player.playing,true);
+  await ui.click('rawPreview');
+  assert.equal(ui.element('transportStatus').textContent,'Enable a track with notes to play the composition');
+  toggle('melody',true);
+  assert.equal(ui.element('transportStatus').textContent,'Ready to play');
+  const composition=ui.click('play');ui.pending[1].finish();await composition;
+  toggle('melody',false);
+  assert.equal(ui.player.playing,false);
+  assert.equal(ui.element('play').disabled,true);
+  ui.element('sourceText').value='  ';ui.click('generate');
+  assert.equal(ui.element('transportStatus').textContent,'Enter some text to compose');
+  assert.equal(ui.element('rawPreview').disabled,true);
 });
 
 test('privacy rules reject known metadata and source leaks',()=>{ assert.equal(selfTest().ok,true); });
@@ -997,4 +1258,25 @@ test('narrow viewport reflow does not impose a fixed root minimum or four-column
   assert.doesNotMatch(css, /html\s*\{[^}]*min-width:\s*[1-9]\d*px/);
   assert.match(css, /@media\(max-width:360px\)\s*\{\s*\.panelHeading\{white-space:normal;flex-wrap:wrap/);
   assert.match(css, /\.stats\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+});
+
+// Native checkboxes remain visible when the browser overrides the custom switch palette.
+test('forced colors mode restores native arrangement checkboxes',()=>{
+  const css=appHtml.slice(appHtml.indexOf('<style>'),appHtml.indexOf('</style>'));
+  assert.match(css, /@media\s*\(forced-colors:\s*active\)\s*\{\s*\.track input\s*\{position:static;opacity:1;width:20px;height:20px;appearance:auto\}\s*\.track \.switch\s*\{display:none\}/);
+});
+
+// A missing 2D context must not prevent generating, previewing or exporting a score.
+test('unavailable canvas displays a fallback without disabling the score',async()=>{
+  const ui=transportHarness({canvasUnavailable:true});
+  assert.equal(ui.element('outputStatus').textContent,'READY');
+  assert.equal(ui.element('visualFallback').hidden,false);
+  assert.equal(ui.element('pianoRoll').attrs['aria-hidden'],'true');
+  for (const id of ['play','rawPreview','midiExport','wavExport','jsonExport'])
+    assert.equal(ui.element(id).disabled,false,id);
+  for (const [id,mode] of [['play','composition'],['rawPreview','raw']]) {
+    const pending=ui.click(id);ui.pending.at(-1).finish();await pending;
+    assertTransport(ui,mode);assert.equal(ui.player.playing,true);
+    ui.click('stop');assert.equal(ui.player.playing,false);
+  }
 });
