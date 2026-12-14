@@ -1251,6 +1251,16 @@ test('repository layout, runtime network policy, and reachable identities are pr
   assert.doesNotMatch(appHtml,/\b(?:localStorage|sessionStorage|indexedDB)\b/);
 });
 
+test('index exposes the core composition controls and runtime sections',()=>{
+  assert.match(appHtml,/^\s*<!doctype html>/i);
+  for (const id of ['sourceText','generate','pianoRoll','play','midiExport','jsonExport']) {
+    assert.match(appHtml,new RegExp(`id=["']${id}["']`),`missing #${id}`);
+  }
+  for (const id of ['glyphbeat-engine','glyphbeat-midi','glyphbeat-audio','glyphbeat-export']) {
+    assert.match(appHtml,new RegExp(`<script id=["']${id}["']>`),`missing ${id}`);
+  }
+});
+
 // Reflow is verified in a real browser; retain the CSS constraints in CI.
 test('narrow viewport reflow does not impose a fixed root minimum or four-column stats',()=>{
   const css=appHtml.slice(appHtml.indexOf('<style>'),appHtml.indexOf('</style>'));
