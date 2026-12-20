@@ -130,21 +130,33 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .barMutes{display:grid;grid-template-columns:repeat(4,1fr);gap:3px}
 .barMuteBtn{border:1px solid var(--border);background:rgba(183,255,134,.14);color:var(--cream);border-radius:4px;padding:3px 0;font:700 9px ui-monospace,monospace}
 .barMuteBtn.muted{background:transparent;color:var(--muted2);text-decoration:line-through;opacity:.62}
+.topbar{min-height:60px;display:flex;align-items:center;justify-content:space-between;gap:18px;padding:8px max(20px,calc((100vw - 1720px)/2));border-bottom:1px solid #222a38;background:rgba(14,19,30,.88)}
+.topbarIntro{display:flex;align-items:baseline;gap:12px;min-width:0;flex:1;justify-content:center;flex-wrap:wrap;text-align:center}
+.topbarIntro h1{margin:0;font-size:18px;letter-spacing:-.02em;font-weight:700;white-space:nowrap}
+.topbarIntro h1 em{color:var(--accent);font-style:normal}
+.topbarIntro p{margin:0;font-size:12px;color:var(--muted);line-height:1.35}
+.workspace{max-width:1760px;margin:auto;padding:18px 20px 24px}
+.fieldInputRow{display:flex;gap:6px;align-items:stretch}
+.fieldInputRow select,.fieldInputRow input{flex:1;min-width:0}
+.randBtn{width:42px;flex:0 0 42px;border:1px solid var(--border);background:#1b2434;color:var(--cream);border-radius:7px;font-size:15px;display:grid;place-items:center;padding:0}
+:root[data-theme="paper"] .randBtn{background:#f3f0e8;color:#1a1d24}
+.randBtn:hover{border-color:var(--accent);color:var(--accent)}
+.liveEditLabel{display:flex;align-items:center;gap:5px;color:var(--accent);font:700 11px ui-monospace,monospace;cursor:pointer;margin-left:auto}
+.liveEditLabel input{accent-color:var(--accent)}
+@media(max-width:1100px){.topbarIntro p{display:none}}
+@media(max-width:760px){.topbarIntro{display:none}}
   </style>
 </head>
 <body>
   <header class="topbar">
     <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M74 84V22H87C99 23 108 33 108 46C108 55 103 62 96 66C99 58 98 50 93 45C90 42 87 41 85 41V84Z" fill="currentColor"/><ellipse cx="54" cy="88" rx="29" ry="20" transform="rotate(-18 54 88)" fill="currentColor"/><g stroke="var(--bg)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M54 75L63 87L54 99L45 87ZM54 79V95M80 30V74M76 39L80 34L84 39M76 52L84 48M76 64L80 68L84 64M91 32L99 40L94 49"/></g></svg></span><span>GLYPH<span class="brandmuted">/</span>BEAT</span></div>
+    <div class="topbarIntro"><h1>Every text has a <em>sound.</em></h1><p>Convert any writing or code into music — decide how far the engine goes to make it sound intentional.</p></div>
     <div class="topbarRight">
       <label class="themePicker" for="themeSelect">THEME <select id="themeSelect" aria-label="Color theme"><option value="midnight">Midnight Lime</option><option value="jade">Obsidian Jade</option><option value="synthwave">Synthwave</option><option value="amber">Amber CRT</option><option value="ocean">Deep Ocean</option><option value="paper">Paper Light</option></select></label>
       <div class="statusTag"><span class="statusDot"></span> OFFLINE ENGINE <span class="edition">· v1.0</span></div>
     </div>
   </header>
   <main class="workspace">
-    <section class="intro"><div class="eyebrow">TEXT INTO MUSIC</div>
-      <h1>Every text has a <em>sound.</em></h1>
-      <p>Convert any writing or code into music. Decide exactly how far the engine can go to make it sound intentional.</p>
-    </section>
     <div class="layout">
       <section class="panel left" aria-label="Source input and generation settings">
         <div class="panelHeading"><div class="headingLabel"><span class="panelNum">01</span> SOURCE MATERIAL</div><span class="helper" id="sourceCount">0 characters</span></div>
@@ -171,14 +183,14 @@ for (let i = 0; i < 12; i++) {
           <div class="rangeEnds"><span>MINIMAL</span><span>LAYERED</span></div>
         </div>
         <div class="controlsGrid">
-          <div class="field"><label for="style">MUSICAL STYLE</label><select id="style"><option value="ambient">Ambient</option><option value="classical">Classical</option><option value="jazz">Jazz</option><option value="electronic">Electronic</option><option value="minimal">Minimal</option><option value="lofi">Lo-Fi Chill</option><option value="synthwave">Synthwave</option><option value="chiptune">Chiptune 8-Bit</option><option value="dnb">Drum &amp; Bass</option><option value="bossa">Bossa Nova</option><option value="cinematic">Cinematic</option><option value="glyphbeat">Glyphbeat</option></select></div>
+          <div class="field"><label for="style">MUSICAL STYLE</label><div class="fieldInputRow"><select id="style"><option value="ambient">Ambient</option><option value="classical">Classical</option><option value="jazz">Jazz</option><option value="electronic">Electronic</option><option value="minimal">Minimal</option><option value="lofi">Lo-Fi Chill</option><option value="synthwave">Synthwave</option><option value="chiptune">Chiptune 8-Bit</option><option value="dnb">Drum &amp; Bass</option><option value="bossa">Bossa Nova</option><option value="cinematic">Cinematic</option><option value="glyphbeat">Glyphbeat</option></select><button id="randStyle" class="randBtn" type="button" title="Randomize genre" aria-label="Randomize genre">🎲</button></div></div>
           <div class="field"><label for="key">TONAL CENTER</label><select id="key"><option value="auto">Auto · from source</option><option value="0">C</option><option value="1">C♯</option><option value="2">D</option><option value="3">D♯</option><option value="4">E</option><option value="5">F</option><option value="6">F♯</option><option value="7">G</option><option value="8">G♯</option><option value="9">A</option><option value="10">A♯</option><option value="11">B</option></select></div>
-          <div class="field"><label for="bpm">TEMPO · BPM</label><input type="number" id="bpm" min="50" max="200" value="82" step="1"></div>
+          <div class="field"><label for="bpm">TEMPO · BPM</label><div class="fieldInputRow"><input type="number" id="bpm" min="50" max="200" value="82" step="1"><button id="randBpm" class="randBtn" type="button" title="Randomize BPM" aria-label="Randomize BPM">🎲</button></div></div>
           <div class="field"><label for="bars">LENGTH</label><select id="bars"><option value="4">4 bars</option><option value="8" selected>8 bars</option><option value="16">16 bars</option></select></div>
         </div>
         <div class="variationRow">
-          <div class="field"><label for="variation">VARIATION SEED</label><input type="number" id="variation" min="0" max="999" value="0" step="1" aria-label="Variation seed"></div>
-          <button id="newVariation" class="variationBtn" type="button">NEW VARIATION</button>
+          <div class="field"><label for="variation">VARIATION SEED</label><div class="fieldInputRow"><input type="number" id="variation" min="0" max="999" value="0" step="1" aria-label="Variation seed"><button id="randSeed" class="randBtn" type="button" title="Randomize seed" aria-label="Randomize seed">🎲</button></div></div>
+          <button id="newVariation" class="variationBtn" type="button">NEXT SEED</button>
         </div>
         <details class="instrumentOptions">
           <summary>Advanced instruments</summary>
@@ -230,6 +242,7 @@ for (let i = 0; i < 12; i++) {
           <span>Bar</span><select id="loopStartBar" aria-label="Loop start bar"></select>
           <span>to</span><select id="loopEndBar" aria-label="Loop end bar"></select>
           <button id="clearStartBtn" class="tinyButton" type="button">Reset 00:00</button>
+          <label class="liveEditLabel" title="Keep playing live when you tweak controls or bars"><input type="checkbox" id="liveEdit" checked> Live edit</label>
         </div>
         <details class="arrangerOptions">
           <summary>Bar arranger &amp; per-bar mute</summary>
@@ -1279,6 +1292,9 @@ for (let i = 0; i < 12; i++) {
   }
   function rebuildFromArrangement() {
     if (!baseScore) return;
+    const wasPlaying=player.playing && $('liveEdit')?.checked;
+    const wasRaw=playbackMode==='raw';
+    const curBeat=wasPlaying && score ? player.getProgress()*score.beats : startBeat;
     halt();
     score=applyArrangement(baseScore,arrangement);
     if (startBeat>=score.beats) startBeat=0;
@@ -1290,6 +1306,12 @@ for (let i = 0; i < 12; i++) {
     syncMixAvailability();
     renderArranger();
     draw();
+    if (wasPlaying && score.raw.length && (wasRaw || hasPlayableMix(score))) {
+      const prevStart=startBeat;
+      startBeat=Math.max(0,Math.min(score.beats-0.25,curBeat));
+      play(wasRaw);
+      startBeat=prevStart;
+    }
   }
   function themeColor(varName, fallback) {
     try {
@@ -1427,8 +1449,11 @@ for (let i = 0; i < 12; i++) {
     $('sourceType').textContent=/\b(function|const|let|class|def |import |return |for\s*\()/.test(t) ?
       'source code / syntax' : t.trim().startsWith('{') ? 'JSON / structured text' : 'arbitrary text / code';
   }
-  function regenerate() {
+  function regenerate(allowLiveResume=true) {
     clearTimeout(updateTimer);updateTimer=null;dirty=false;
+    const wasPlaying=allowLiveResume && player.playing && $('liveEdit')?.checked;
+    const wasRaw=playbackMode==='raw';
+    const curBeat=wasPlaying && score ? player.getProgress()*score.beats : startBeat;
     halt();
     updateSourceInfo();
     try {
@@ -1462,6 +1487,12 @@ for (let i = 0; i < 12; i++) {
       setMessage(score.sourceLength > score.stats.usedCharacters ?
         `Analyzed ${score.stats.usedCharacters} sampled symbols from ${score.sourceLength}.`:
         'Score generated locally. '+score.stats.uniqueMotifs+' recurring motif(s) detected. White-outline notes show raw pitches.');
+      if (wasPlaying && score.raw.length && (wasRaw || hasPlayableMix(score))) {
+        const prevStart=startBeat;
+        startBeat=Math.max(0,Math.min(score.beats-0.25,curBeat));
+        play(wasRaw);
+        startBeat=prevStart;
+      }
     } catch (e) {
       baseScore=null;score=null;
       for (const id of ['play','rawPreview','midiExport','wavExport','jsonExport']) $(id).disabled=true;
@@ -1742,7 +1773,7 @@ for (let i = 0; i < 12; i++) {
       $(name+'MixSolo').checked=track.solo;
       updateTrackLevel(name);
     }
-    regenerate(); // Halt the old score first; never start playback while loading.
+    regenerate(false); // Halt the old score first; never start playback while loading.
     updateVolume(state.master);updateTrackMixer();
     settingsStatus('Settings loaded. Your source text was unchanged.');
   }
@@ -1774,7 +1805,12 @@ for (let i = 0; i < 12; i++) {
     download(JSON.stringify(artifact,null,2),'application/json','json');
     setMessage('Score exported. Source text, character positions, motif identifiers, and source fingerprints are omitted.');
   }
-  function queueRegenerate() { dirty=true;halt();clearTimeout(updateTimer);updateTimer=setTimeout(regenerate,260); }
+  function queueRegenerate() {
+    dirty=true;
+    if (!$('liveEdit')?.checked) halt();
+    clearTimeout(updateTimer);
+    updateTimer=setTimeout(()=>regenerate(true),220);
+  }
   function installRasterIcon() {
     try {
       const c=document.createElement('canvas');c.width=192;c.height=192;
@@ -1831,6 +1867,19 @@ for (let i = 0; i < 12; i++) {
     $('newVariation')?.addEventListener('click',()=>{
       const cur=Number($('variation').value)||0;
       $('variation').value=String((cur+1)%1000);regenerate();
+    });
+    $('randStyle')?.addEventListener('click',()=>{
+      const keys=Object.keys(engine.STYLES);
+      const cur=$('style').value;
+      const pool=keys.filter(k=>k!==cur);
+      const pick=pool[Math.floor(Math.random()*pool.length)]||keys[0];
+      $('style').value=pick;$('bpm').value=engine.STYLES[pick].bpm;regenerate();
+    });
+    $('randBpm')?.addEventListener('click',()=>{
+      $('bpm').value=String(60+Math.floor(Math.random()*121));regenerate();
+    });
+    $('randSeed')?.addEventListener('click',()=>{
+      $('variation').value=String(Math.floor(Math.random()*1000));regenerate();
     });
     $('themeSelect')?.addEventListener('change',e=>{
       if (document.documentElement?.dataset) document.documentElement.dataset.theme=e.target.value;
