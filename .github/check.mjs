@@ -508,6 +508,27 @@ test('combining marks stay inside repeated tokens at original code-point offsets
   }
 });
 
+test('sampled motif locations stay bounded without changing full occurrence statistics',()=>{
+  const {getSourceUnits,detectRepeatedTokens,generate}=require('../src/engine.js');
+  const source='alpha cafe\u0301 café { repeatedName } '.repeat(120);
+  const wanted=new Set(getSourceUnits(source,160).map(u=>u.index));
+  const full=detectRepeatedTokens(source), sparse=detectRepeatedTokens(source,wanted);
+  assert.equal(full.uniqueMotifs,sparse.uniqueMotifs);
+  assert.equal(full.occurrences,sparse.occurrences);
+  assert.ok(full.locations.size>wanted.size*8);
+  assert.ok(sparse.locations.size>0 && sparse.locations.size<=wanted.size);
+  for (const index of wanted) assert.deepEqual(sparse.locations.get(index),full.locations.get(index));
+  for (const index of sparse.locations.keys()) assert.ok(wanted.has(index));
+  const score=generate(source,{bars:16,style:'jazz',filter:65});
+  assert.equal(score.stats.uniqueMotifs,full.uniqueMotifs);
+  assert.equal(score.stats.motifOccurrences,full.occurrences);
+  for(const n of score.raw){
+    const location=full.locations.get(n.sourceIndex);
+    assert.equal(n.motifId,location?.motifId);
+    assert.equal(n.motifPosition,location?.position);
+  }
+});
+
 test('NFC-equivalent words share motif identities without changing their original offsets',()=>{
   const a='caf\u00e9', b='cafe\u0301';
   const motifs=detectRepeatedTokens(a+' '+b);
@@ -658,7 +679,7 @@ function readMidi(bytes) {
     const end=cursor+8+view.getUint32(cursor+4);
     cursor+=8;
     let tick=0,endTick=null;
-    const events=[], controls=[];
+    const events=[], controls=[], programs=[];
     while(cursor<end) {
       tick+=vlq();
       const status=bytes[cursor++];
@@ -670,7 +691,8 @@ function readMidi(bytes) {
         const command=status&0xf0;
         assert.ok([0x80,0x90,0xb0,0xc0].includes(command));
         const first=bytes[cursor++];assert.ok(first<128);
-        if(command!==0xc0) {
+        if(command===0xc0) programs.push({tick,channel:status&15,program:first,beforeNotes:events.length===0});
+        else {
           const velocity=bytes[cursor++];assert.ok(velocity<128);
           if(command===0xb0) controls.push({tick,channel:status&15,controller:first,value:velocity,beforeNotes:events.length===0});
           else events.push({tick,command,channel:status&15,pitch:first,velocity});
@@ -679,7 +701,7 @@ function readMidi(bytes) {
     }
     assert.equal(cursor,end);
     assert.notEqual(endTick,null);
-    tracks.push({events,controls,endTick});
+    tracks.push({events,controls,programs,endTick});
   }
   assert.equal(cursor,bytes.length);
   return tracks;
@@ -777,6 +799,32 @@ test('MIDI score volume sets channel volume before notes without changing their 
   assert.deepEqual(muted[3].events,[]);
   assert.equal(muted[3].controls[0].value,0);
 });
+test('MIDI keeps preset programs and honors a changed tonal voice without touching percussion',()=>{
+  const snapshot=modules['../src/score-export.js'].snapshot;
+  const fallback={ambient:[10,48,33],classical:[40,48,33],jazz:[10,48,33],electronic:[81,88,33],minimal:[10,48,33]};
+  const names=['melody','chords','bass'], voices={sine:79,triangle:11,square:80,sawtooth:81};
+  for(const [style,defaults] of Object.entries(fallback)){
+    const score=snapshot(generate('Pulse echo pulse',{style,filter:100,complexity:100,bars:4}),{},.23);
+    const original=exportMidi(score), previous=readMidi(original);
+    assert.deepEqual(original,exportMidi({...score,instruments:{}}));
+    assert.deepEqual(original,exportMidi({...score,instruments:undefined}));
+    assert.deepEqual(original,exportMidi({...score,instruments:{melody:'unknown',chords:null,bass:'constructor',drums:'square'}}));
+    for(const [channel,name] of names.entries()){
+      for(const [voice,gm] of Object.entries(voices)){
+        const custom={...score,instruments:{...score.instruments,[name]:voice,drums:'sawtooth'}};
+        const tracks=readMidi(exportMidi(custom));
+        const expected=defaults.slice();if(voice!==score.instruments[name])expected[channel]=gm;
+        for(const [i,program] of expected.entries()){
+          assert.deepEqual(tracks[i+1].programs,[{tick:0,channel:i,program,beforeNotes:true}]);
+        }
+        assert.deepEqual(tracks[0].programs,[]);assert.deepEqual(tracks[4].programs,[]);
+        assert.ok(tracks[4].events.length>0 && tracks[4].events.every(e=>e.channel===9));
+        assert.deepEqual(tracks.map(t=>[t.events,t.controls,t.endTick]),previous.map(t=>[t.events,t.controls,t.endTick]));
+      }
+    }
+  }
+});
+
 test('MIDI rejects malformed explicit channel volume',()=>{
   for(const volume of [-.01,1.01,NaN,Infinity,'0.2',null]) {
     assert.throws(()=>exportMidi({...scoreWith([]),volume}),/MIDI channel volume/);
@@ -1049,6 +1097,129 @@ test('short percussion envelopes never extend beyond their score notes',async t=
     }
   }
 });
+test('track mix combines eligibility, mute, solo and bounded attenuation without mutation',()=>{
+  const {resolveTrackMix}=require('../src/audio.js');
+  const all={melody:1,chords:1,bass:1,drums:1};
+  assert.deepEqual(resolveTrackMix(),all);
+  assert.deepEqual(resolveTrackMix(null,null),all);
+  const mix=Object.freeze({melody:Object.freeze({volume:.35,solo:true}),chords:{volume:2,solo:true},bass:{mute:true,solo:true},drums:{volume:-1}});
+  assert.deepEqual(resolveTrackMix({},mix),{melody:.35,chords:1,bass:0,drums:0});
+  assert.deepEqual(resolveTrackMix({melody:false,chords:false},mix),{melody:0,chords:0,bass:0,drums:0});
+  assert.deepEqual(resolveTrackMix({}, {bass:{solo:true,mute:true}}),{...all,bass:0});
+  assert.deepEqual(resolveTrackMix({bass:false}, {bass:{solo:true}}),{...all,bass:0});
+  assert.deepEqual(resolveTrackMix({}, {drums:{solo:true,volume:0}}),{melody:0,chords:0,bass:0,drums:0});
+  for (const value of [NaN,Infinity,null,'0.3']) assert.equal(resolveTrackMix({}, {melody:{volume:value}}).melody,1);
+});
+test('fractional tracks have one shared pre-master bus in realtime and WAV, with no score mutation', async t=>{
+  const {contexts,offline}=installAudio(t), player=new Player();t.after(()=>player.stop());
+  const score=tone();score.tracks.melody.push({...score.tracks.melody[0],beat:2});score.tracks.drums=percussion().tracks.drums;
+  const before=JSON.stringify(score), mix={melody:{volume:.35},drums:{mute:true}};
+  function validate(ctx){
+    const bus=ctx.nodes.filter(n=>n.kind==='gain'&&n.gain.value===.35);
+    assert.equal(bus.length,1);
+    const master=ctx.output();assert.equal(master.gain.value,.125);
+    assert.equal(bus[0].connections[0].gain.value,.80);
+    assert.equal(bus[0].connections[0].connections[0].kind,'compressor');
+    assert.deepEqual(bus[0].connections[0].connections[0].connections,[master]);
+    assert.equal(ctx.nodes.filter(n=>n.connections.includes(bus[0])).length,2);
+    assert.equal(ctx.nodes.filter(n=>n.kind==='oscillator').length,2);
+    assert.equal(ctx.nodes.filter(n=>n.kind==='buffer-source').length,0);
+  }
+  await player.play(score,{},.125,mix);validate(contexts[0]);
+  const proto=globalThis.window.OfflineAudioContext.prototype, old=proto.startRendering;
+  proto.startRendering=function(){validate(this);return old.call(this);};
+  try {await renderWav(score,{},8000,.125,mix);} finally {proto.startRendering=old;}
+  assert.ok(offline[0].nodes.every(n=>n.disconnected));player.stop();
+  assert.ok(contexts[0].nodes.every(n=>n.disconnected));assert.equal(JSON.stringify(score),before);
+});
+test('default and explicit unity allocate no per-track bus; zero track volume allocates no voices',async t=>{
+  const {contexts}=installAudio(t), player=new Player();t.after(()=>player.stop());
+  const score=tone();score.tracks.drums=percussion().tracks.drums;
+  for(const spec of [{},{melody:{volume:1},drums:{volume:1}}]){
+    await player.play(score,{},.2,spec);
+    const active=contexts[0].nodes.filter(n=>!n.disconnected);
+    assert.equal(active.filter(n=>n.kind==='oscillator'||n.kind==='buffer-source').length,4);
+    const common=active.find(n=>n.kind==='gain'&&n.gain.value===.80);
+    assert.equal(active.filter(n=>n.connections.includes(common)).length,4);
+    player.stop();
+  }
+  await player.play(score,{},.2,{melody:{volume:0},drums:{mute:true}});
+  assert.equal(player.graph.sources.size,0);assert.equal(player.graph.nodes.size,3);
+});
+test('pending preview snapshots the mix before audio resumes; master level stays independent',async t=>{
+  const {contexts}=installAudio(t,{autoResume:false}),player=new Player();t.after(()=>player.stop());
+  const mix={melody:{volume:.4}},pending=player.play(tone(),{},.15,mix);
+  mix.melody.volume=0;player.setVolume(.05);contexts[0].resumes[0].resolve();assert.equal(await pending,true);
+  assert.equal(player.sources.length,1);assert.ok(contexts[0].nodes.some(n=>n.kind==='gain'&&n.gain.value===.4));
+  assert.equal(contexts[0].output().gain.value,.05);
+});
+test('WAV APIs reject fractional rates and preserve the PCM byte-rate relation',async t=>{
+  const {offline}=installAudio(t);
+  await assert.rejects(renderWav(tone(),{},44100.5),/whole-number WAV sample rate/);
+  assert.equal(offline.length,0);
+  assert.throws(()=>encodeWav(buffer(2,1,44100.5)),/positive whole number/);
+  const wav=new DataView(await encodeWav(buffer(2,1,44100)).arrayBuffer());
+  assert.equal(wav.getUint32(28,true),wav.getUint32(24,true)*wav.getUint16(32,true));
+});
+test('advanced waveforms reach live audio, WAV, score JSON and the MIDI writer',async t=>{
+  const {contexts,offline}=installAudio(t), elements=new Map(), downloads=new Map();
+  const audio=modules['../src/audio.js'], midi=modules['../src/midi.js'];
+  const values={sourceText:'Echo echo echo',filter:'100',complexity:'100',style:'ambient',
+    key:'auto',bpm:'120',bars:'4'};
+  const element=id=>{
+    if(!elements.has(id))elements.set(id,{value:values[id]??'',checked:true,style:{setProperty(){}},
+      events:{},setAttribute(){},addEventListener(event,fn){this.events[event]=fn;},
+      getBoundingClientRect(){return {width:0,height:0};},classList:{add(){},remove(){}}});
+    return elements.get(id);
+  };
+  const browser={TextMusicEngine:modules['../src/engine.js'],TextMusicAudio:audio,
+    GlyphbeatExport:modules['../src/score-export.js'],addEventListener(){}};
+  let midiScore;
+  browser.TextMusicMidi={exportMidi(score){midiScore=score;return midi.exportMidi(score);}};
+  const doc={getElementById:element,querySelector:element,addEventListener(){},
+    body:{appendChild(){}},createElement(){return {click(){downloads.set(this.download,this.href);},remove(){}};}};
+  const appURL={createObjectURL:blob=>blob,revokeObjectURL(){}};
+  const marker='<script id="glyphbeat-app">',start=appHtml.indexOf(marker)+marker.length;
+  Function('window','document','URL','requestAnimationFrame','cancelAnimationFrame','setTimeout',
+    appHtml.slice(start,appHtml.indexOf('</script>',start)))(browser,doc,appURL,()=>1,()=>{},()=>1);
+  const fire=(id,event='click')=>element(id).events[event]();
+  t.after(()=>fire('stop'));
+  const scoreJson=async()=>{fire('jsonExport');return JSON.parse(await downloads.get('glyphbeat.json').text());};
+  const original=await scoreJson();
+  const custom={melody:'square',chords:'sawtooth',bass:'sine'};
+  for(const [track,wave] of Object.entries(custom)){
+    const id=track+'Voice';
+    assert.match(appHtml,new RegExp('<label for="'+id+'">[^<]+</label><select id="'+id+'">'));
+    assert.match(appHtml,new RegExp('id="'+id+'">(?:<option[^>]*>[^<]*</option>){5}</select>'));
+    element(id).value=wave;fire(id,'change');
+  }
+  assert.match(appHtml,/<details class="instrumentOptions">\s*<summary>Advanced instruments<\/summary>/);
+  assert.doesNotMatch(appHtml,/id="drumsVoice"/);
+  const score=await scoreJson();
+  assert.deepEqual(score.instruments,custom);
+  assert.deepEqual(score.tracks,original.tracks);
+  const tonal=Object.entries(custom).flatMap(([track,wave])=>{
+    assert.ok(score.tracks[track].length>0);return score.tracks[track].map(()=>wave);
+  });
+  const waves=ctx=>ctx.nodes.filter(node=>node.kind==='oscillator').map(node=>node.type);
+  const expected=tonal.concat(score.tracks.drums.filter(n=>n.kind==='kick').map(()=> 'sine'));
+  await fire('play');assert.deepEqual(waves(contexts[0]),expected);fire('stop');
+  const beforeRaw=waves(contexts[0]).length;
+  await fire('rawPreview');assert.deepEqual(waves(contexts[0]).slice(beforeRaw),score.tracks.melody.map(()=>custom.melody));
+  fire('stop');
+  await fire('wavExport');assert.deepEqual(waves(offline[0]),expected);
+  assert.equal(downloads.get('glyphbeat.wav').type,'audio/wav');
+  fire('midiExport');assert.deepEqual(midiScore.instruments,custom);
+  assert.equal(downloads.get('glyphbeat.mid').type,'audio/midi');
+  element('style').value='classical';fire('style','change');
+  assert.deepEqual((await scoreJson()).instruments,custom,'explicit choices persist across styles');
+  fire('resetInstrumentVoices');
+  assert.deepEqual((await scoreJson()).instruments,{melody:'triangle',chords:'sine',bass:'triangle'});
+  assert.ok(Object.keys(custom).every(track=>element(track+'Voice').value===''));
+  element('melodyVoice').value='invalid';fire('melodyVoice','change');
+  assert.equal((await scoreJson()).instruments.melody,'triangle');
+});
+
 test('WAV encoder preserves silence, stereo layout and signed amplitude limits',async()=>{
   const b=buffer(2,4,44100);b.getChannelData(0).set([0,-1,1,Infinity]);b.getChannelData(1).set([0,.5,-.5,NaN]);
   const bytes=await encodeWav(b).arrayBuffer(), view=new DataView(bytes);
@@ -1059,8 +1230,8 @@ test('WAV encoder preserves silence, stereo layout and signed amplitude limits',
 }
 
 // Exercise actual UI event handlers with a deferred audio player and minimal DOM.
-function transportHarness({ canvasUnavailable=false } = {}) {
-  const elements=new Map(), pending=[];
+function transportHarness({ canvasUnavailable=false,settingsCodec={} } = {}) {
+  const elements=new Map(), pending=[], wavPending=[], midiArgs=[], downloads=[];
   const values={sourceText:'abc',filter:'65',complexity:'50',style:'cinematic',key:'auto',bpm:'100',bars:'4'};
   const element=id=>{
     if (!elements.has(id)) elements.set(id,{value:values[id]??'',checked:true,style:{setProperty(){}},
@@ -1074,17 +1245,24 @@ function transportHarness({ canvasUnavailable=false } = {}) {
     constructor(){player=this;this.playing=false;this.generation=0;}
     setVolume(){}
     stop(){this.playing=false;this.generation++;}
-    play(){const generation=this.generation;return new Promise((resolve,reject)=>pending.push({
+    play(...args){const generation=this.generation;return new Promise((resolve,reject)=>pending.push({args,
       finish:()=>{const active=generation===this.generation; if(active)this.playing=true;resolve(active);},failToStart:()=>resolve(false),reject}));}
     getProgress(){return 0;}
   }
-  const win={TextMusicEngine:modules['../src/engine.js'],TextMusicMidi:modules['../src/midi.js'],
-    TextMusicAudio:{Player:FakePlayer},GlyphbeatExport:modules['../src/score-export.js'],addEventListener(){}};
+  const win={TextMusicEngine:modules['../src/engine.js'],TextMusicMidi:{
+      exportMidi(score){midiArgs.push(score);return modules['../src/midi.js'].exportMidi(score);}
+    },
+    TextMusicAudio:{...modules['../src/audio.js'],Player:FakePlayer,
+      renderWav(...args){return new Promise(resolve=>wavPending.push({args,finish:()=>resolve(new Blob(['test']))}));}},
+    GlyphbeatExport:{...modules['../src/score-export.js'],...settingsCodec},addEventListener(){}};
   const doc={getElementById:element,querySelector:element,hidden:false,events:{},
+    body:{appendChild(){}},createElement(){return {click(){},remove(){}};},
     addEventListener(k,fn){this.events[k]=fn;}};
+  const mockUrl={createObjectURL(blob){downloads.push(blob);return 'blob:mock';},revokeObjectURL(){}};
   const opening='<script id="glyphbeat-app">',start=appHtml.indexOf(opening)+opening.length;
-  Function('window','document','requestAnimationFrame','cancelAnimationFrame',appHtml.slice(start,appHtml.indexOf('</script>',start)))(win,doc,()=>1,()=>{});
-  return {element,pending,player,click:id=>element(id).events.click(),
+  Function('window','document','requestAnimationFrame','cancelAnimationFrame','URL',appHtml.slice(start,appHtml.indexOf('</script>',start)))(win,doc,()=>1,()=>{},mockUrl);
+  return {element,pending,wavPending,midiArgs,downloads,player,click:id=>element(id).events.click(),
+    focus:id=>{doc.activeElement=element(id);}, focused:()=>doc.activeElement,
     setHidden(value){doc.hidden=value;doc.events.visibilitychange?.();}};
 }
 function assertTransport(ui,mode) {
@@ -1093,6 +1271,72 @@ function assertTransport(ui,mode) {
   assert.equal(ui.element('rawIcon').textContent,mode==='raw'?'■':'▶');
   assert.equal(ui.element('rawPreview').attrs['aria-pressed'],String(mode==='raw'));
 }
+test('source tracing is explicit, follows the score clock, and selects whole Unicode characters',async()=>{
+  const ui=transportHarness(),editor=ui.element('sourceText'), selections=[];
+  const show=()=>ui.click('showSourceNote'), message=()=>ui.element('sourceTraceMessage').textContent;
+  const glyph=()=>ui.element('sourceTraceGlyph').textContent;
+  editor.focus=()=>assert.fail('Tracing must not move focus.');
+  editor.setSelectionRange=(...range)=>selections.push(range);
+  assert.match(appHtml,/<details class="sourceTrace">\s*<summary>Source note<\/summary>/);
+  // Browser textareas normalize both CRLF and lone CR before generation.
+  editor.value='A👩🏽‍🔧e\u0301\r\nZ\rb'.replace(/\r\n?/gu,'\n');
+  for(const id of ['filter','complexity'])ui.element(id).value='100';
+  ui.click('generate');
+  show();assert.match(message(),/Start a preview/);assert.deepEqual(selections,[]);
+  const composition=ui.click('play');
+  const score=ui.pending.at(-1).args[0], clock={state:'running',currentTime:9.99};
+  ui.player.context=clock;ui.player.startedAt=10;
+  show();assert.match(message(),/Preview is starting/);assert.deepEqual(selections,[]);
+  ui.pending.at(-1).finish();await composition;
+  show();assert.match(message(),/No active source note/);assert.deepEqual(selections,[]);
+  const spanCases=[[0,0,1,'A',1],[1,1,8,'👩🏽‍🔧',1],[2,1,8,'👩🏽‍🔧',1],
+    [3,1,8,'👩🏽‍🔧',1],[4,1,8,'👩🏽‍🔧',1],[5,8,10,'e\u0301',1],
+    [6,8,10,'e\u0301',1],[8,11,12,'Z',2],[10,13,14,'b',3]];
+  for(const [index,from,to,symbol,line] of spanCases){
+    const note=score.tracks.melody.find(n=>n.sourceIndex===index);
+    clock.currentTime=10+note.beat*60/score.bpm+.00001;
+    show();assert.deepEqual(selections.at(-1),[from,to]);
+    assert.equal(glyph(),symbol);assert.match(message(),new RegExp('Line '+line+' '));
+  }
+  assert.equal(selections.length,9);
+  const before=editor.value;editor.value=before+'x';
+  show();assert.match(message(),/out of date/);assert.equal(glyph(),'');assert.equal(selections.length,9);
+  editor.value=before;
+  ui.element('bpm').value='101';
+  show();assert.match(message(),/out of date/);assert.equal(selections.length,9);
+  ui.element('bpm').value='100';
+  ui.click('jsonExport');const snapshot=await ui.downloads.at(-1).text();
+  assert.doesNotMatch(snapshot,/"source(?:Index)?":/);
+  const raw=ui.click('rawPreview');
+  assert.equal(glyph(),'');assert.equal(message(),'');assert.equal(selections.length,9);
+  show();assert.match(message(),/Preview is starting/);assert.equal(selections.length,9);
+  const rawInput=ui.pending.at(-1).args[0];assert.ok(rawInput.tracks.melody.every(n=>!('sourceIndex'in n)));
+  ui.pending.at(-1).finish();await raw;
+  const accent=score.raw.find(n=>n.sourceIndex===6);
+  clock.currentTime=10+accent.beat*60/score.bpm+.00001;show();
+  assert.deepEqual(selections.at(-1),[8,10]);assert.equal(glyph(),'e\u0301');
+  assert.equal(ui.player.playing,true);
+  ui.click('stop');assert.equal(message(),'');assert.equal(glyph(),'');
+  assert.equal(selections.length,10,'transports do not move editor selection');
+});
+
+test('backing-only composition cannot claim a source character, while raw still can',async()=>{
+  const ui=transportHarness(),editor=ui.element('sourceText'), selections=[];
+  editor.setSelectionRange=(...range)=>selections.push(range);
+  ui.element('melodyMixMute').checked=true;ui.element('melodyMixMute').events.change();
+  const composition=ui.click('play'), score=ui.pending.at(-1).args[0];
+  ui.player.startedAt=1;
+  ui.player.context={state:'running',currentTime:1+score.raw[0].beat*60/score.bpm+.00001};
+  ui.pending.at(-1).finish();await composition;
+  ui.click('showSourceNote');assert.match(ui.element('sourceTraceMessage').textContent,/Backing notes have no single source character/);
+  assert.deepEqual(selections,[]);
+  const raw=ui.click('rawPreview');ui.pending.at(-1).finish();await raw;
+  ui.click('showSourceNote');assert.deepEqual(selections,[[0,1]]);
+  ui.setHidden(true);
+  assert.equal(ui.element('sourceTraceGlyph').textContent,'');
+  assert.equal(ui.player.playing,false);
+});
+
 test('range controls expose percentage values and filter meaning to assistive technology',()=>{
   const ui=transportHarness();
   assert.match(appHtml, /<input id="filter"[^>]*aria-describedby="filterDescription"/);
@@ -1227,7 +1471,209 @@ test('composition transport requires an enabled nonempty track but raw remains a
   assert.equal(ui.element('rawPreview').disabled,true);
 });
 
+test('one mixer disclosure reveals four native accessible controls without replacing track switches',()=>{
+  const ui=transportHarness();
+  const btn=ui.element('mixToggle'), names=['melody','chords','bass','drums'];
+  assert.match(appHtml,/<button id="mixToggle"[^>]*type="button"[^>]*aria-expanded="false"/);
+  for (const name of names) {
+    const count=id=>(appHtml.match(new RegExp('id="'+id+'"','g'))||[]).length;
+    assert.equal(count(name+'Enabled'),1);assert.equal(count(name+'Mix'),1);
+    assert.match(appHtml,new RegExp('<input id="'+name+'MixLevel" type="range"[^>]*aria-label="[^"]+ level"'));
+    for (const control of ['Mute','Solo']) assert.match(appHtml,new RegExp('<input id="'+name+'Mix'+control+'" type="checkbox"[^>]*aria-label="'+control+' '));
+    assert.equal(ui.element(name+'Mix').hidden,true);
+    assert.equal(ui.element(name+'MixLevel').attrs['aria-valuetext'],'100 percent');
+    assert.equal(ui.element(name+'MixMute').checked,false);assert.equal(ui.element(name+'MixSolo').checked,false);
+  }
+  assert.equal(btn.attrs['aria-expanded'],'false');
+  ui.click('mixToggle');assert.equal(btn.attrs['aria-expanded'],'true');assert.equal(ui.element('mixNote').hidden,false);
+  assert.ok(names.every(name=>!ui.element(name+'Mix').hidden));
+  ui.element('melodyMixLevel').value='32';ui.element('melodyMixLevel').events.input();
+  assert.equal(ui.element('melodyMixPercent').textContent,'32%');
+  assert.equal(ui.element('melodyMixLevel').attrs['aria-valuetext'],'32 percent');
+  assert.match(btn.textContent,/adjusted/);
+  ui.click('mixToggle');assert.equal(btn.attrs['aria-expanded'],'false');
+  assert.ok(names.every(name=>ui.element(name+'Mix').hidden));
+  assert.equal(ui.element('melodyMixLevel').value,'32','closing controls preserves the session mix');
+});
+
+const settingsTracks=['melody','chords','bass','drums'];
+function settingsFixture(overrides={}){
+  return {style:'jazz',key:'auto',bpm:133,bars:16,filter:0,complexity:0,master:0,
+    voices:{melody:'sine',chords:'',bass:'square'},tracks:Object.fromEntries(settingsTracks.map((name,i)=>
+      [name,{enabled:i!==1,level:i===0?0:31,mute:i===2,solo:i===3}])),...overrides};
+}
+function settingsMock(){
+  return {SETTINGS_MAX_BYTES:4096,
+    encodeSettings:state=>JSON.stringify({format:'glyphbeat.settings',version:1,...state}),
+    decodeSettings:text=>{
+      const {format,version,...state}=JSON.parse(text);
+      if (format!=='glyphbeat.settings'||version!==1) throw new Error('Invalid fixture');
+      return state;
+    }};
+}
+function settingsFile(text){
+  const bytes=new TextEncoder().encode(text);
+  return {size:bytes.byteLength,arrayBuffer:async()=>bytes.buffer};
+}
+function pickSettings(ui,file){
+  const picker=ui.element('settingsFile');picker.files=[file];picker.value='synthetic';
+  return picker.events.change();
+}
+test('explicit settings file applies all controls without starting playback or carrying text or notes',async()=>{
+  const settingsCodec=settingsMock(),ui=transportHarness({settingsCodec});
+  assert.match(appHtml,/<input id="settingsFile" type="file"[^>]*hidden>/);
+  assert.match(appHtml,/<p [^>]*id="settingsFileStatus" role="status"/);
+  assert.equal(ui.element('settingsFiles').hidden,false);
+  const source='SYNTHETIC SOURCE SENTINEL';
+  ui.element('sourceText').value=source;
+  const oldPreview=ui.click('rawPreview');
+  ui.pending[0].finish();await oldPreview;assert.equal(ui.player.playing,true);
+  const state=settingsFixture();
+  await pickSettings(ui,settingsFile(settingsCodec.encodeSettings(state)));
+  assert.equal(ui.element('settingsFile').value,'');
+  assert.equal(ui.player.playing,false);assert.equal(ui.pending.length,1);
+  for(const field of ['style','key','bpm','bars','filter','complexity'])
+    assert.equal(ui.element(field).value,String(state[field]));
+  assert.equal(ui.element('volume').value,0);assert.equal(ui.element('volumeNumber').value,0);
+  assert.equal(ui.element('melodyMixLevel').attrs['aria-valuetext'],'0 percent');
+  assert.equal(ui.element('sourceText').value,source);
+  assert.match(ui.element('settingsFileStatus').textContent,/Settings loaded/);
+  ui.click('saveSettings');
+  assert.equal(ui.downloads.length,1);assert.equal(ui.downloads[0].type,'application/json');
+  const saved=await ui.downloads[0].text();
+  assert.deepEqual(settingsCodec.decodeSettings(saved),state);
+  assert.ok(!saved.includes(source));assert.ok(!saved.includes('"duration"'));
+  const inC=settingsFixture({key:0});await pickSettings(ui,settingsFile(settingsCodec.encodeSettings(inC)));
+  ui.click('saveSettings');assert.deepEqual(settingsCodec.decodeSettings(await ui.downloads[1].text()),inC);
+});
+
+test('invalid settings files never change controls, the source, or active playback',async()=>{
+  const settingsCodec=settingsMock();let decodes=0,oversizeReads=0;
+  const read=settingsCodec.decodeSettings;settingsCodec.decodeSettings=s=>{decodes++;return read(s);};
+  const ui=transportHarness({settingsCodec}),preview=ui.click('rawPreview');
+  ui.pending[0].finish();await preview;
+  const before=[...['bpm','style','key','sourceText','volume','melodyMixLevel'].map(k=>ui.element(k).value)];
+  for (const file of [
+    {size:4097,arrayBuffer(){oversizeReads++;throw new Error('Should not read');}},
+    {size:1,arrayBuffer:async()=>Uint8Array.of(0xff).buffer},
+    settingsFile('{"not":"settings"}'),
+    {size:1,arrayBuffer:async()=>{throw new Error('File unavailable');}},
+  ]){
+    await pickSettings(ui,file);
+    assert.deepEqual(['bpm','style','key','sourceText','volume','melodyMixLevel'].map(k=>ui.element(k).value),before);
+    assert.match(ui.element('settingsFileStatus').textContent,/Choose|Could not load/);
+    assert.equal(ui.player.playing,true);assert.equal(ui.pending.length,1);
+  }
+  assert.equal(oversizeReads,0);assert.equal(decodes,1);
+});
+
+test('older settings reads cannot replace the latest selection or warn after a new picker opens',async()=>{
+  const settingsCodec=settingsMock(),ui=transportHarness({settingsCodec});
+  const old=settingsFile(settingsCodec.encodeSettings(settingsFixture({bpm:122})));
+  let settle;
+  const first=pickSettings(ui,{size:old.size,arrayBuffer:()=>new Promise(resolve=>{settle=resolve;})});
+  const current=settingsFixture({bpm:176});
+  await pickSettings(ui,settingsFile(settingsCodec.encodeSettings(current)));
+  settle(await old.arrayBuffer());await first;
+  assert.equal(ui.element('bpm').value,'176');
+  let reject;
+  const again=pickSettings(ui,{size:1,arrayBuffer:()=>new Promise((_,fail)=>{reject=fail;})});
+  let pickCount=0;ui.element('settingsFile').click=()=>{pickCount++;};
+  ui.click('loadSettings');
+  reject(new Error('Stale read'));await again;
+  assert.equal(pickCount,1);assert.equal(ui.element('bpm').value,'176');
+  assert.equal(ui.element('settingsFileStatus').textContent,'');
+});
+
+test('muting the only audible track disables composition without disabling raw or changing track switches', async()=>{
+  const ui=transportHarness();
+  ui.element('filter').value='0';ui.click('generate');
+  const mute=ui.element('melodyMixMute');
+  const inFlight=ui.click('play');assertTransport(ui,'composition');
+  mute.checked=true;mute.events.change();assertTransport(ui,null);
+  ui.pending[0].finish();await inFlight;
+  assert.equal(ui.player.playing,false);
+  assert.equal(ui.element('play').disabled,true);
+  assert.equal(ui.element('melodyEnabled').checked,true);
+  assert.match(ui.element('transportStatus').textContent,/No audible tracks/);
+  const raw=ui.click('rawPreview');
+  assert.equal(ui.pending.at(-1).args[3],undefined,'raw must not receive the mix');
+  mute.checked=false;mute.events.change();ui.pending.at(-1).finish();await raw;assertTransport(ui,'raw');
+  mute.checked=true;mute.events.change();assert.equal(ui.player.playing,true);assertTransport(ui,'raw');
+  await ui.click('rawPreview');
+  mute.checked=false;mute.events.change();
+  const composition=ui.click('play');ui.pending.at(-1).finish();await composition;
+  assert.equal(ui.pending.at(-1).args[3].melody.mute,false);assert.equal(ui.player.playing,true);
+  const level=ui.element('melodyMixLevel');level.value='0';level.events.input();
+  assert.equal(ui.element('play').disabled,true);assert.equal(ui.player.playing,false);
+});
+
+test('WAV captures a fresh mix while MIDI and score snapshots retain arrangement semantics',async()=>{
+  const ui=transportHarness();
+  ui.click('midiExport');ui.click('jsonExport');
+  const baselineMidi=ui.midiArgs[0].tracks;
+  const baselineJson=await ui.downloads[1].text();
+  const level=ui.element('melodyMixLevel'), mute=ui.element('melodyMixMute'), solo=ui.element('chordsMixSolo');
+  level.value='23';level.events.input();
+  mute.checked=true;mute.events.change();solo.checked=true;solo.events.change();
+  const render=ui.click('wavExport'), [score,enabled,sampleRate,master,mix]=ui.wavPending[0].args;
+  assert.equal(enabled.melody,true);assert.ok(score.tracks.melody.length>0);
+  assert.deepEqual(mix.melody,{volume:.23,mute:true,solo:false});
+  assert.deepEqual(mix.chords,{volume:1,mute:false,solo:true});
+  assert.equal(sampleRate,44100);assert.equal(master,.2);
+  assert.equal(ui.element('wavExport').disabled,true);
+  level.value='55';level.events.input();assert.equal(mix.melody.volume,.23);
+  ui.wavPending[0].finish();await render;assert.equal(ui.element('wavExport').disabled,false);
+  ui.click('midiExport');ui.click('jsonExport');
+  assert.deepEqual(ui.midiArgs[1].tracks,baselineMidi);
+  assert.equal(await ui.downloads[4].text(),baselineJson);
+});
+
 test('privacy rules reject known metadata and source leaks',()=>{ assert.equal(selfTest().ok,true); });
+function sampleSettings() {
+  const standard={enabled:true,level:100,mute:false,solo:false};
+  return {style:'ambient',key:'auto',bpm:50,bars:4,filter:0,complexity:0,master:0,
+    voices:{melody:'',chords:'square',bass:''},tracks:{melody:{...standard,level:0},
+      chords:{...standard,mute:true,solo:true},bass:{...standard,enabled:false},
+      drums:{...standard,level:0,solo:true}}};
+}
+test('settings preserve defaults, zero values and a silent mix without carrying source',()=>{
+  const {encodeSettings,decodeSettings}=modules['../src/score-export.js'];
+  const {resolveTrackMix}=modules['../src/audio.js'];
+  const before=sampleSettings();
+  const text=encodeSettings(before), restored=decodeSettings(text);
+  assert.deepEqual(restored,before);
+  assert.equal(encodeSettings(restored),text);
+  assert.deepEqual(Object.keys(JSON.parse(text)),
+    ['format','version','style','key','bpm','bars','filter','complexity','master','voices','tracks']);
+  const enabled=Object.fromEntries(Object.entries(restored.tracks).map(([name,track])=>[name,track.enabled]));
+  const mixer=Object.fromEntries(Object.entries(restored.tracks).map(([name,track])=>[name,{...track,volume:track.level/100}]));
+  assert.deepEqual(resolveTrackMix(enabled,mixer),{melody:0,chords:0,bass:0,drums:0});
+  restored.tracks.melody.level=25;
+  assert.equal(before.tracks.melody.level,0);
+  assert.deepEqual(decodeSettings(encodeSettings({...before,key:0,bpm:200,bars:16})),
+    {...before,key:0,bpm:200,bars:16});
+});
+test('settings decoder accepts only a bounded strict versioned document',()=>{
+  const {SETTINGS_MAX_BYTES,encodeSettings,decodeSettings}=modules['../src/score-export.js'];
+  const state=sampleSettings(), text=encodeSettings(state), value=JSON.parse(text);
+  const literal='x'.repeat(11);
+  const invalidEnvelopes=[{format:'glyphbeat.score'},{version:2},{version:'1'},{key:'0'},
+    {master:'0'},{master:101},{bpm:50.1},{bars:7},{style:'not-a-style'},
+    {voices:{...value.voices,melody:'wave'}},{tracks:{...value.tracks,drums:{...value.tracks.drums,mute:0}}},
+    {tracks:{...value.tracks,drums:{...value.tracks.drums,level:-1}}},{sourceText:literal}];
+  for (const delta of invalidEnvelopes) assert.throws(()=>decodeSettings(JSON.stringify({...value,...delta})));
+  for (const invalid of [
+    text.replace('"master": 0','"master": 0, "master": 0'),
+    text.replace('"master": 0','"master": 0, "\\u006daster": 0'),
+    text.replace('"level": 0','"level": 0, "level": 5'),
+    text.replace('"level": 0','"level": 0, "__proto__": {}'),
+    text+' '.repeat(SETTINGS_MAX_BYTES+1-text.length),'{','[]',null
+  ]) assert.throws(()=>decodeSettings(invalid));
+  assert.deepEqual(decodeSettings(text+' '.repeat(SETTINGS_MAX_BYTES-text.length)),state);
+  assert.throws(()=>encodeSettings({...state,sourceText:literal}));
+  assert.equal(encodeSettings(state),text);
+});
 test('default score export allowlists musical data and never carries input metadata',()=>{
   const sentinel='PRIVATE_SYNTHETIC_SENTINEL_9';
   const score=modules['../src/engine.js'].generate(sentinel+' '+sentinel,{complexity:100});
@@ -1289,4 +1735,64 @@ test('unavailable canvas displays a fallback without disabling the score',async(
     assertTransport(ui,mode);assert.equal(ui.player.playing,true);
     ui.click('stop');assert.equal(ui.player.playing,false);
   }
+});
+
+test('source-to-playback jump focuses a usable control without starting or stopping audio',async()=>{
+  const ui=transportHarness();let focused='';
+  for(const id of ['play','rawPreview','transportStatus']){
+    ui.element(id).focus=()=>{focused=id;};
+  }
+  const jump=()=>{focused='';ui.click('goPlayback');return focused;};
+  assert.equal(jump(),'play');assert.equal(ui.pending.length,0);
+  const raw=ui.click('rawPreview');
+  assert.equal(jump(),'rawPreview');assertTransport(ui,'raw');
+  ui.pending[0].finish();await raw;
+  assert.equal(jump(),'rawPreview');assert.equal(ui.player.playing,true);
+  ui.click('stop');
+  for(const name of ['melody','chords','bass','drums']){
+    const checkbox=ui.element(name+'Enabled');checkbox.checked=false;checkbox.events.change();
+  }
+  assert.equal(jump(),'rawPreview');assert.equal(ui.pending.length,1);
+  ui.element('sourceText').value=' ';ui.element('sourceText').events.input();
+  assert.equal(jump(),'transportStatus');
+  assert.equal(ui.element('transportStatus').textContent,'Enter some text to compose');
+  assert.equal(ui.pending.length,1);assert.equal(ui.player.playing,false);
+});
+
+test('source advertises local generation shortcut without interrupting IME composition',()=>{
+  const ui=transportHarness(),events=ui.element('sourceText').events;
+  assert.match(appHtml,/<textarea id="sourceText"[^>]*aria-keyshortcuts="Control\+Enter Meta\+Enter"/);
+  assert.match(appHtml,/id="sourceKeys">Generate: Ctrl\+Enter or ⌘\+Enter/);
+  assert.match(appHtml,/id="transportStatus" tabindex="-1"/);
+  for(const options of [{},{ctrlKey:true,isComposing:true},{metaKey:true,repeat:true}]){
+    let handled=false;events.keydown({key:'Enter',preventDefault(){handled=true;},...options});
+    assert.equal(handled,false);
+  }
+  for(const key of ['ctrlKey','metaKey']){
+    let handled=false;events.keydown({key:'Enter',[key]:true,preventDefault(){handled=true;}});
+    assert.equal(handled,true);
+  }
+});
+
+test('closing the mixer only returns focus from a hidden row, without changing playback',async()=>{
+  const ui=transportHarness(), button=ui.element('mixToggle');
+  const names=['melody','chords','bass','drums'];
+  for (const name of names) ui.element(name+'Mix').contains=target=>
+    ['Level','Mute','Solo'].some(control=>ui.element(name+'Mix'+control)===target);
+  const bass=ui.element('bassMix');let returns=0;
+  button.focus=()=>{
+    assert.equal(button.attrs['aria-expanded'],'false');
+    assert.equal(bass.hidden,false,'focus is moved before hiding its row');
+    returns++;ui.focus('mixToggle');
+  };
+  const playing=ui.click('play');ui.pending[0].finish();await playing;
+  ui.click('mixToggle');assert.equal(returns,0);
+  ui.focus('bassMixLevel');
+  ui.click('mixToggle'); // activation may not itself move focus
+  assert.equal(returns,1);assert.equal(ui.focused(),button);
+  assert.ok(names.every(name=>ui.element(name+'Mix').hidden));
+  ui.click('mixToggle');ui.focus('sourceText');ui.click('mixToggle');
+  assert.equal(returns,1);assert.equal(ui.focused(),ui.element('sourceText'));
+  assert.equal(ui.player.playing,true);assert.equal(ui.pending.length,1);
+  assert.equal(ui.element('bassMixLevel').value,'100');
 });

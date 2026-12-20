@@ -2,16 +2,20 @@
 
 Turn text or code into music, entirely in your browser.
 
-Open **index.html**, enter text, adjust the filtering, then play or export MIDI, WAV, or score JSON. No installation, API key, or network access is needed for the downloaded app.
+Open **index.html** offline, enter text, choose a style and adjust filtering. **Ctrl+Enter** (or **⌘+Enter**) generates. **Go to playback** moves keyboard focus without starting or stopping audio.
 
-Five styles, recurring Unicode-aware motifs, voice-led chords, four instrument tracks, and volume control in 1% steps. Long inputs retain delimiter context and recover sparse content missed by sampling. Filtering at 0% preserves the raw mapping; higher values favor musical structure. **Hear raw input** compares the untreated notes against the current composition in its own piano roll without changing your settings. Playback stops when the page becomes hidden and must be restarted manually.
+- **Hear raw input** compares unfiltered notes and ignores the mix. Hiding the tab stops playback until you restart it.
+- **Source note** → **Show source note** finds the source character for the current raw or melody note without moving focus or changing playback.
+- **Track mix** levels, mute, and solo affect composition playback and WAV only. Changing the mix stops composition playback. The arrangement switches also apply to MIDI and Score JSON.
+- **Advanced instruments** sets the Melody, Harmony, and Bass waveforms for playback and WAV. **Reset to style defaults** restores the current style’s voices. Score JSON retains waveform choices. MIDI keeps the style’s default presets or approximates customized waveforms with General MIDI instruments, so MIDI may sound different.
+- **Save settings** and **Load settings** use a local JSON file for settings only, not your pasted text or score notes. Nothing saves automatically.
 
-Input stays in memory. Exports omit source text and fingerprints. Music is still derived from your input and is not an anonymization method.
+No installation, account, uploads, or autosave. Exports omit source text and fingerprints, but the music still comes from your input and is not anonymized.
 
 ## Development
 
-The application lives in one HTML file. Run `node --test .github/check.mjs` with Node.js 20 or newer. The included GitHub workflow runs the same checks when used on GitHub.
+The app lives in one HTML file. Run `node --test .github/check.mjs` using Node.js 20 or newer. The GitHub workflow runs the same checks.
 
 Keep the six-file layout. Never commit personal examples, recordings, exports, credentials, or environment files. Use a public alias and a GitHub noreply address for both commit identities.
 
-v0.4 preview, not a final release: quality varies by input, chord choices remain discrete, and MIDI carries the master volume as channel volume while preserving note velocities; playback sound and loudness depend on your synthesizer. The browser UI, raw A/B playback, and exports have been exercised in Chromium; Windows, Safari, and physical mobile audio still require independent testing. MIT license.
+Preview, not a final release. [MIT license](LICENSE).
