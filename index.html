@@ -7,12 +7,12 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Turn arbitrary text or source code into deterministic, playable music. Control the balance between raw data and musical coherence.">
   <meta name="theme-color" content="#0b0f19">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22116%22%20height%3D%22116%22%20rx%3D%2228%22%20fill%3D%22%230d1421%22%20stroke%3D%22%23b7ff86%22%20stroke-width%3D%226%22%2F%3E%3Cpath%20d%3D%22M77%2082V24H88C94%2024%20101%2029%20104%2037C98%2035%2093%2036%2088%2040V48C94%2046%20100%2049%20103%2055C97%2054%2092%2056%2088%2060V82Z%22%20fill%3D%22%23b7ff86%22%2F%3E%3Cg%20transform%3D%22translate(56%2086)%20rotate(-14)%22%3E%3Cpath%20d%3D%22M-34%200C-34-16-18-23%200-23C18-23%2034-16%2034%200C34%2015%2019%2022%200%2022C-19%2022-34%2015-34%200Z%22%20fill%3D%22%23b7ff86%22%2F%3E%3Cpath%20d%3D%22M-24-2C-15-11%2015-11%2024-2C18%204-18%204-24-2Z%22%20fill%3D%22%230d1421%22%2F%3E%3Cpath%20d%3D%22M-22%206C-16%2014-9%2016-5%2015L-9%205Z%22%20fill%3D%22%230d1421%22%2F%3E%3Cpath%20d%3D%22M-4%206L4%206L3%2016C1%2017-1%2017-3%2016Z%22%20fill%3D%22%230d1421%22%2F%3E%3Cpath%20d%3D%22M22%206C16%2014%209%2016%205%2015L9%205Z%22%20fill%3D%22%230d1421%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22116%22%20height%3D%22116%22%20rx%3D%2228%22%20fill%3D%22%230b111b%22%20stroke%3D%22%23b7ff86%22%20stroke-width%3D%225%22%2F%3E%3Cpath%20d%3D%22M74%2084V22H87C99%2023%20108%2033%20108%2046C108%2055%20103%2062%2096%2066C99%2058%2098%2050%2093%2045C90%2042%2087%2041%2085%2041V84Z%22%20fill%3D%22%231c2e2c%22%20stroke%3D%22%23b7ff86%22%20stroke-width%3D%223.5%22%2F%3E%3Cellipse%20cx%3D%2254%22%20cy%3D%2288%22%20rx%3D%2229%22%20ry%3D%2220%22%20transform%3D%22rotate(-18%2054%2088)%22%20fill%3D%22%231c2e2c%22%20stroke%3D%22%23b7ff86%22%20stroke-width%3D%223.5%22%2F%3E%3Cg%20stroke%3D%22%23dcff9e%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M54%2074L64%2087L54%20100L44%2087ZM54%2078V96M80%2030V74M76%2038L80%2034L84%2038M76%2052L84%2048M76%2064L80%2068L84%2064M90%2031L99%2039L94%2048%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
   <link rel="manifest" href="manifest.webmanifest">
   <title>Glyphbeat · Text into music</title>
   <style>
 :root {color-scheme:dark;--bg:#0b0f19;--panel:#141927;--border:#2c3446;--muted:#8590a8;--muted2:#68758d;--cream:#f0efec;--accent:#b7ff86;--cyan:#69d8ce;--purple:#c29bff;--orange:#ffba88;--canvas-bg:#0c1421;--grid-line:rgba(139,158,186,.11);--radius:15px;font-family:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-:root[data-theme="mayan"]{--bg:#0a0e0c;--panel:#131b17;--border:#284235;--muted:#8aa89b;--muted2:#648073;--cream:#edf5ee;--accent:#3ee8a5;--cyan:#69d8ce;--purple:#c89bff;--orange:#f2c96b;--canvas-bg:#09120e;--grid-line:rgba(62,232,165,.12)}
+:root[data-theme="jade"]{--bg:#0a0e0c;--panel:#131b17;--border:#284235;--muted:#8aa89b;--muted2:#648073;--cream:#edf5ee;--accent:#3ee8a5;--cyan:#69d8ce;--purple:#c89bff;--orange:#f2c96b;--canvas-bg:#09120e;--grid-line:rgba(62,232,165,.12)}
 :root[data-theme="synthwave"]{--bg:#0d081c;--panel:#181030;--border:#3c2a63;--muted:#a494c7;--muted2:#7b6a9e;--cream:#f7f2ff;--accent:#ff5ec4;--cyan:#4df0ff;--purple:#a78bfa;--orange:#ffb454;--canvas-bg:#0a0617;--grid-line:rgba(255,94,196,.12)}
 :root[data-theme="amber"]{--bg:#0e0b06;--panel:#19140b;--border:#42341c;--muted:#b09b77;--muted2:#857252;--cream:#fff5e0;--accent:#ffbe55;--cyan:#a8d878;--purple:#e6a9ec;--orange:#ff7b47;--canvas-bg:#0b0804;--grid-line:rgba(255,190,85,.12)}
 :root[data-theme="ocean"]{--bg:#07131f;--panel:#0f2133;--border:#244361;--muted:#84a3c2;--muted2:#5f7f9e;--cream:#eef6ff;--accent:#5eead4;--cyan:#93c5fd;--purple:#c4b5fd;--orange:#fb923c;--canvas-bg:#06101a;--grid-line:rgba(94,234,212,.12)}
@@ -134,9 +134,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M77 82V24H88C94 24 101 29 104 37C98 35 93 36 88 40V48C94 46 100 49 103 55C97 54 92 56 88 60V82Z" fill="currentColor"/><g transform="translate(56 86) rotate(-14)"><path d="M-34 0C-34-16-18-23 0-23C18-23 34-16 34 0C34 15 19 22 0 22C-19 22-34 15-34 0Z" fill="currentColor"/><path d="M-24-2C-15-11 15-11 24-2C18 4-18 4-24-2Z" fill="var(--bg)"/><path d="M-22 6C-16 14-9 16-5 15L-9 5Z" fill="var(--bg)"/><path d="M-4 6L4 6L3 16C1 17-1 17-3 16Z" fill="var(--bg)"/><path d="M22 6C16 14 9 16 5 15L9 5Z" fill="var(--bg)"/></g></svg></span><span>GLYPH<span class="brandmuted">/</span>BEAT</span></div>
+    <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M74 84V22H87C99 23 108 33 108 46C108 55 103 62 96 66C99 58 98 50 93 45C90 42 87 41 85 41V84Z" fill="currentColor"/><ellipse cx="54" cy="88" rx="29" ry="20" transform="rotate(-18 54 88)" fill="currentColor"/><g stroke="var(--bg)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M54 75L63 87L54 99L45 87ZM54 79V95M80 30V74M76 39L80 34L84 39M76 52L84 48M76 64L80 68L84 64M91 32L99 40L94 49"/></g></svg></span><span>GLYPH<span class="brandmuted">/</span>BEAT</span></div>
     <div class="topbarRight">
-      <label class="themePicker" for="themeSelect">THEME <select id="themeSelect" aria-label="Color theme"><option value="midnight">Midnight Lime</option><option value="mayan">Mayan Jade</option><option value="synthwave">Synthwave</option><option value="amber">Amber CRT</option><option value="ocean">Deep Ocean</option><option value="paper">Paper Light</option></select></label>
+      <label class="themePicker" for="themeSelect">THEME <select id="themeSelect" aria-label="Color theme"><option value="midnight">Midnight Lime</option><option value="jade">Obsidian Jade</option><option value="synthwave">Synthwave</option><option value="amber">Amber CRT</option><option value="ocean">Deep Ocean</option><option value="paper">Paper Light</option></select></label>
       <div class="statusTag"><span class="statusDot"></span> OFFLINE ENGINE <span class="edition">· v1.0</span></div>
     </div>
   </header>
@@ -171,7 +171,7 @@ for (let i = 0; i < 12; i++) {
           <div class="rangeEnds"><span>MINIMAL</span><span>LAYERED</span></div>
         </div>
         <div class="controlsGrid">
-          <div class="field"><label for="style">MUSICAL STYLE</label><select id="style"><option value="ambient">Ambient</option><option value="classical">Classical</option><option value="jazz">Jazz</option><option value="electronic">Electronic</option><option value="minimal">Minimal</option><option value="lofi">Lo-Fi Chill</option><option value="synthwave">Synthwave</option><option value="chiptune">Chiptune 8-Bit</option><option value="dnb">Drum &amp; Bass</option><option value="bossa">Bossa Nova</option><option value="cinematic">Cinematic</option><option value="ceremonial">Mayan Pentatonic</option></select></div>
+          <div class="field"><label for="style">MUSICAL STYLE</label><select id="style"><option value="ambient">Ambient</option><option value="classical">Classical</option><option value="jazz">Jazz</option><option value="electronic">Electronic</option><option value="minimal">Minimal</option><option value="lofi">Lo-Fi Chill</option><option value="synthwave">Synthwave</option><option value="chiptune">Chiptune 8-Bit</option><option value="dnb">Drum &amp; Bass</option><option value="bossa">Bossa Nova</option><option value="cinematic">Cinematic</option><option value="glyphbeat">Glyphbeat</option></select></div>
           <div class="field"><label for="key">TONAL CENTER</label><select id="key"><option value="auto">Auto · from source</option><option value="0">C</option><option value="1">C♯</option><option value="2">D</option><option value="3">D♯</option><option value="4">E</option><option value="5">F</option><option value="6">F♯</option><option value="7">G</option><option value="8">G♯</option><option value="9">A</option><option value="10">A♯</option><option value="11">B</option></select></div>
           <div class="field"><label for="bpm">TEMPO · BPM</label><input type="number" id="bpm" min="50" max="200" value="82" step="1"></div>
           <div class="field"><label for="bars">LENGTH</label><select id="bars"><option value="4">4 bars</option><option value="8" selected>8 bars</option><option value="16">16 bars</option></select></div>
@@ -322,7 +322,7 @@ for (let i = 0; i < 12; i++) {
     dnb:        { label: 'Drum & Bass',      bpm: 168, scale: [0,2,3,5,7,8,10],   progression: [0,3,5,4], melody: 'sawtooth', accompaniment: 'triangle', swing: 0.06 },
     bossa:      { label: 'Bossa Nova',       bpm: 126, scale: [0,2,4,5,7,9,11],   progression: [0,3,4,0], melody: 'sine',     accompaniment: 'triangle', swing: 0.08 },
     cinematic:  { label: 'Cinematic',        bpm: 72,  scale: [0,2,3,5,7,8,11],   progression: [0,5,3,4], melody: 'triangle', accompaniment: 'sine',     swing: 0.00 },
-    ceremonial: { label: 'Mayan Pentatonic', bpm: 98,  scale: [0,2,4,7,9],        progression: [0,2,3,4], melody: 'triangle', accompaniment: 'sine',     swing: 0.04 }
+    glyphbeat:  { label: 'Glyphbeat',        bpm: 98,  scale: [0,2,4,7,9],        progression: [0,2,3,4], melody: 'triangle', accompaniment: 'sine',     swing: 0.04 }
   });
   const NOTE_NAMES = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
   const clamp = (n,a,b) => Math.max(a, Math.min(b,n));
@@ -638,7 +638,7 @@ for (let i = 0; i < 12; i++) {
         if (accompaniment>.20 && complexity > .27) {
           for (let beat=0;beat<4;beat++) {
             const kickBoost = styleName==='synthwave' || styleName==='dnb' ? 1.08 : styleName==='lofi' ? 0.9 : 1;
-            const snareBoost = styleName==='ceremonial' ? 1.1 : styleName==='bossa' ? 0.78 : 1;
+            const snareBoost = styleName==='glyphbeat' ? 1.1 : styleName==='bossa' ? 0.78 : 1;
             if (beat===0 || beat===2) {
               drums.push(note(36,barBeat+beat,.14,Math.min(127,Math.round((46+60*accompaniment)*kickBoost)),'drums',{kind:'kick'}));
             }
@@ -1103,7 +1103,7 @@ for (let i = 0; i < 12; i++) {
   }
   function settingsState(state) {
     settingsRecord(state,settingsKeys);
-    if (!['ambient','classical','jazz','electronic','minimal','lofi','synthwave','chiptune','dnb','bossa','cinematic','ceremonial'].includes(state.style) ||
+    if (!['ambient','classical','jazz','electronic','minimal','lofi','synthwave','chiptune','dnb','bossa','cinematic','glyphbeat'].includes(state.style) ||
         ![4,8,16].includes(state.bars)) throw settingsError();
     settingsRecord(state.voices,voiceNames);
     settingsRecord(state.tracks,names);
@@ -1781,22 +1781,30 @@ for (let i = 0; i < 12; i++) {
       const g=c.getContext('2d');if (!g) return;
       g.scale(1.5,1.5);
       const grad=g.createLinearGradient(0,0,128,128);
-      grad.addColorStop(0,'#c9ff8a');grad.addColorStop(.55,'#69e6b8');grad.addColorStop(1,'#f2c96b');
-      g.fillStyle='#0d1421';g.strokeStyle=grad;g.lineWidth=6;
+      grad.addColorStop(0,'#dcff9e');grad.addColorStop(.5,'#72ffd8');grad.addColorStop(1,'#b7ff86');
+      g.fillStyle='#0b111b';g.strokeStyle=grad;g.lineWidth=5;
       roundedRect(g,6,6,116,116,28);g.stroke();
-      g.fillStyle=grad;
-      g.beginPath();g.moveTo(77,82);g.lineTo(77,24);g.lineTo(88,24);
-      g.bezierCurveTo(94,24,101,29,104,37);g.bezierCurveTo(98,35,93,36,88,40);
-      g.lineTo(88,48);g.bezierCurveTo(94,46,100,49,103,55);g.bezierCurveTo(97,54,92,56,88,60);
-      g.lineTo(88,82);g.closePath();g.fill();
-      g.save();g.translate(56,86);g.rotate(-14*Math.PI/180);
-      g.beginPath();g.ellipse(0,0,34,22,0,0,Math.PI*2);g.fill();
-      g.fillStyle='#0d1421';
-      g.beginPath();g.moveTo(-24,-2);g.bezierCurveTo(-15,-11,15,-11,24,-2);g.bezierCurveTo(18,4,-18,4,-24,-2);g.fill();
-      g.beginPath();g.moveTo(-22,6);g.bezierCurveTo(-16,14,-9,16,-5,15);g.lineTo(-9,5);g.closePath();g.fill();
-      g.beginPath();g.moveTo(-4,6);g.lineTo(4,6);g.lineTo(3,16);g.bezierCurveTo(1,17,-1,17,-3,16);g.closePath();g.fill();
-      g.beginPath();g.moveTo(22,6);g.bezierCurveTo(16,14,9,16,5,15);g.lineTo(9,5);g.closePath();g.fill();
+      g.fillStyle='#1c2e2c';g.strokeStyle=grad;g.lineWidth=3.5;g.lineJoin='round';
+      g.beginPath();g.moveTo(74,84);g.lineTo(74,22);g.lineTo(87,22);
+      g.bezierCurveTo(99,23,108,33,108,46);g.bezierCurveTo(108,55,103,62,96,66);
+      g.bezierCurveTo(99,58,98,50,93,45);g.bezierCurveTo(90,42,87,41,85,41);
+      g.lineTo(85,84);g.closePath();g.fill();g.stroke();
+      g.save();g.translate(54,88);g.rotate(-18*Math.PI/180);
+      g.beginPath();g.ellipse(0,0,29,20,0,0,Math.PI*2);g.fill();g.stroke();
       g.restore();
+      g.strokeStyle='#dcff9e';g.lineWidth=2.8;g.lineCap='round';g.lineJoin='round';
+      g.shadowColor='#72ffd8';g.shadowBlur=6;
+      g.beginPath();
+      g.moveTo(54,74);g.lineTo(64,87);g.lineTo(54,100);g.lineTo(44,87);g.closePath();
+      g.moveTo(54,78);g.lineTo(54,96);
+      g.moveTo(36,86);g.lineTo(41,82);g.moveTo(36,92);g.lineTo(41,94);
+      g.moveTo(72,82);g.lineTo(67,84);g.moveTo(71,91);g.lineTo(67,90);
+      g.moveTo(80,30);g.lineTo(80,74);
+      g.moveTo(76,38);g.lineTo(80,34);g.lineTo(84,38);
+      g.moveTo(76,52);g.lineTo(84,48);
+      g.moveTo(76,64);g.lineTo(80,68);g.lineTo(84,64);
+      g.moveTo(90,31);g.lineTo(99,39);g.lineTo(94,48);
+      g.stroke();
       const url=c.toDataURL('image/png');
       const l1=document.createElement('link');l1.rel='apple-touch-icon';l1.href=url;document.head.appendChild(l1);
       const l2=document.createElement('link');l2.rel='icon';l2.type='image/png';l2.sizes='192x192';l2.href=url;document.head.appendChild(l2);

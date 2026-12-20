@@ -4,8 +4,8 @@ Turn text or code into music, entirely in your browser.
 
 Open **index.html** offline, enter text, choose a style and adjust filtering. **Ctrl+Enter** (or **⌘+Enter**) generates. **Go to playback** moves keyboard focus without starting or stopping audio.
 
-- **12 Musical Styles & Variation Seed:** Ambient, Classical, Jazz, Electronic, Minimal, Lo-Fi Chill, Synthwave, Chiptune 8-Bit, Drum & Bass, Bossa Nova, Cinematic, and Mayan Pentatonic. Use **New variation** to explore alternate deterministic interpretations of the same text.
-- **6 Themes:** Switch live between Midnight Lime, Mayan Jade, Synthwave, Amber CRT, Deep Ocean, and Paper Light from the top bar.
+- **12 Musical Styles & Variation Seed:** Ambient, Classical, Jazz, Electronic, Minimal, Lo-Fi Chill, Synthwave, Chiptune 8-Bit, Drum & Bass, Bossa Nova, Cinematic, and Glyphbeat. Use **New variation** to explore alternate deterministic interpretations of the same text.
+- **6 Themes:** Switch live between Midnight Lime, Obsidian Jade, Synthwave, Amber CRT, Deep Ocean, and Paper Light from the top bar.
 - **Uniform Pixel Score & Customizer:** All tracks (including percussion) render as crisp uniform pixels by default. Open **Score symbols & colors** to change every track globally or individually between **Pixel**, **Rounded**, **Dot**, and **Diamond**, and pick custom colors per track.
 - **Click-to-Seek & Loop Region:** Click anywhere on the piano roll to choose where playback starts (double-click or click **Reset 00:00** to reset). Toggle **Loop** and pick start/end bars to loop a section seamlessly.
 - **Bar Arranger & Per-Bar Mute:** Open **Bar arranger & per-bar mute** to reorder, duplicate, delete, or reverse bars—and mute Melody (`M`), Harmony (`H`), Bass (`B`), or Percussion (`P`) on individual bars. Changes apply to playback, MIDI, WAV, and Score JSON exports.
@@ -14,7 +14,7 @@ Open **index.html** offline, enter text, choose a style and adjust filtering. **
 - **Track mix** levels, mute, and solo affect composition playback and WAV only. Changing the mix stops composition playback. The arrangement switches also apply to MIDI and Score JSON.
 - **Advanced instruments** sets the Melody, Harmony, and Bass waveforms for playback and WAV. **Reset to style defaults** restores the current style’s voices.
 - **Save settings** and **Load settings** use a local JSON file for settings only, not your pasted text or score notes. Nothing saves automatically.
-- **Mayan Zero + Music Note Icon:** Includes `icon.svg` and `manifest.webmanifest` for offline/PWA installation, plus an embedded vector favicon and runtime-rendered raster app icon. Release bundles also include `favicon.ico`, `icon-192.png`, and `icon-512.png`.
+- **Etched-Rune Music Note Icon:** Includes `icon.svg` and `manifest.webmanifest` for offline/PWA installation, plus an embedded vector favicon and runtime-rendered raster app icon. Release bundles also include `favicon.ico`, `icon-192.png`, and `icon-512.png`.
 
 No installation, account, uploads, or autosave. Exports omit source text and fingerprints, but the music still comes from your input and is not anonymized.
 
