@@ -143,7 +143,7 @@ for (let i = 0; i < 12; i++) {
         <div class="panelHeading"><div class="headingLabel"><span class="panelNum">03</span> COMPOSITION OUTPUT</div><span class="liveTag" id="outputStatus">READY</span></div>
         <div class="trackTitle"><span id="scoreTitle">GENERATIVE SCORE</span><span id="scoreKey">—</span></div>
         <div class="visualization" id="visualContainer"><canvas id="pianoRoll" role="img" aria-label="Generated music piano roll. Pale marks show original unfiltered pitches."></canvas><div class="playhead" id="playhead" aria-hidden="true"></div><p class="visualFallback" id="visualFallback" hidden>Piano roll unavailable in this browser. Playback and exports are still available.</p></div>
-        <div class="legend" id="compositionLegend"><span><i class="dotMelody"></i> MELODY</span><span><i class="dotGhost"></i> RAW INPUT</span><span><i class="dotChords"></i> HARMONY</span></div>
+        <div class="legend" id="compositionLegend"><span><i class="dotMelody"></i> MELODY</span><span><i class="dotGhost"></i> RAW INPUT</span><span><i class="dotChords"></i> HARMONY</span><span><i class="dotBass" style="background:var(--cyan)"></i> BASS</span><span><i class="dotDrums" style="background:var(--orange)"></i> PERCUSSION</span></div>
         <div class="legend" id="rawLegend" hidden><span><i class="dotMelody"></i> RAW SOURCE NOTES</span></div>
         <div class="transport"><button id="play" class="playButton" type="button" aria-label="Play composition"><span id="playIcon">▶</span></button>
           <button id="stop" class="stopButton" type="button" aria-label="Stop playback">■</button>
@@ -812,7 +812,9 @@ for (let i = 0; i < 12; i++) {
     connectVoice(ctx,gain,destination,n,owned);owned.finish(source);
     source.start(start);source.stop(start+duration+.01);
   }
-  function schedule(ctx,score,offset,gains,volume) {
+  function schedule(ctx,score,offset,gains,volume,startBeat=0) {
+    const startSec=Math.max(0,startBeat)*60/score.bpm;
+    const effectiveOffset=offset-startSec;
     const graph=createGraph(ctx,volume);
     try {
       for (const [name,notes] of Object.entries(score.tracks)) {
@@ -824,8 +826,9 @@ for (let i = 0; i < 12; i++) {
           destination.connect(graph.mix);
         }
         for (const n of notes) {
-          if (name==='drums') addDrum(graph,n,offset,score.bpm,destination);
-          else addTone(graph,n,offset,score.bpm,score.instruments?.[name] || 'sine',destination);
+          if (startBeat>0 && n.beat<startBeat-1e-6) continue;
+          if (name==='drums') addDrum(graph,n,effectiveOffset,score.bpm,destination);
+          else addTone(graph,n,effectiveOffset,score.bpm,score.instruments?.[name] || 'sine',destination);
         }
       }
       return graph;
@@ -849,7 +852,7 @@ for (let i = 0; i < 12; i++) {
       }
       return this.volume;
     }
-    async play(score,enabled={},volume=this.volume,mixer={}) {
+    async play(score,enabled={},volume=this.volume,mixer={},startBeat=0) {
       this.stop();
       const generation=this.generation, gains=resolveTrackMix(enabled,mixer);
       this.setVolume(volume);
@@ -863,14 +866,18 @@ for (let i = 0; i < 12; i++) {
       // A resolved resume is not proof that audio can actually run (e.g.
       // an interruption or a context closure during startup).
       if (context.state!=='running') throw new Error('Audio context is not running. Try playing again.');
+      const totalDur=score.beats*60/score.bpm;
+      const clampedBeat=Math.max(0,Math.min(score.beats,Number(startBeat)||0));
+      const startSec=clampedBeat*60/score.bpm;
+      const remainingDur=Math.max(0,totalDur-startSec);
       const t=context.currentTime+.08;
-      const graph=schedule(context,score,t,gains,this.volume);
+      const graph=schedule(context,score,t,gains,this.volume,clampedBeat);
       this.graph=graph;this.sources=Array.from(graph.sources);
-      this.startedAt=t;this.duration=score.beats*60/score.bpm;this.playing=true;
+      this.startedAt=t-startSec;this.duration=totalDur;this.playing=true;
       // Wall-clock timers can fire while the audio clock is suspended (for
       // example when a mobile browser loses audio focus). Do not cut off the
       // remaining notes or their release tail until audio time has elapsed.
-      const endAt=t+this.duration+.32;
+      const endAt=t+remainingDur+.32;
       const checkCompletion=()=>{
         if (generation!==this.generation || context!==this.context) return;
         const remaining=endAt-context.currentTime;
@@ -881,7 +888,7 @@ for (let i = 0; i < 12; i++) {
         const onend=this.onend;this.stop();
         if (typeof onend==='function') onend();
       };
-      this.timeout=setTimeout(checkCompletion,(this.duration+.4)*1000);
+      this.timeout=setTimeout(checkCompletion,(remainingDur+.4)*1000);
       return true;
     }
     getProgress() {
@@ -1156,10 +1163,10 @@ for (let i = 0; i < 12; i++) {
     player.stop(); $('transportStatus').textContent='Ready to play';
     $('outputStatus').textContent='READY'; $('playhead').style.opacity='0';
     playbackMode=null;syncTransportButtons();syncMixAvailability();
-    $('progressBar').style.width='0%';
     document.querySelector('.miniLevel').classList.remove('active');
     if (rafId) {cancelAnimationFrame(rafId);rafId=null;}
-    if (score) $('playingTime').textContent=`00:00 / ${humanTime(score.stats.durationSeconds)}`;
+    if (score) updateStartDisplay();
+    else $('progressBar').style.width='0%';
   }
   function updateSourceInfo() {
     const t=$('sourceText').value;
@@ -1275,8 +1282,26 @@ for (let i = 0; i < 12; i++) {
         roundedRect(ctx,x(n.beat),y(n.pitch),Math.max(2.3,n.duration/score.beats*plotW-1),Math.max(2.4,pitchH-1),1.3);
       }
     }
+    if (!raw && toggled.drums && Array.isArray(score.tracks.drums)) {
+      ctx.fillStyle='#ffba88';
+      for (const n of score.tracks.drums) {
+        const lane=n.kind==='kick'?0:n.kind==='snare'?2:4;
+        const dy=H-B-5-lane*3.2;
+        const r=n.kind==='kick'?3.2:n.kind==='snare'?2.5:1.9;
+        ctx.beginPath();ctx.arc(x(n.beat)+1,dy,r,0,Math.PI*2);ctx.fill();
+      }
+    }
+    if (startBeat>0 && startBeat<score.beats) {
+      const sx=x(startBeat)+.5;
+      ctx.save();
+      ctx.strokeStyle='#ffba88';ctx.lineWidth=1.5;ctx.setLineDash([4,3]);
+      ctx.beginPath();ctx.moveTo(sx,T);ctx.lineTo(sx,H-B);ctx.stroke();
+      ctx.setLineDash([]);ctx.fillStyle='#ffba88';
+      ctx.beginPath();ctx.moveTo(sx-4.5,T-2);ctx.lineTo(sx+4.5,T-2);ctx.lineTo(sx,T+5);ctx.closePath();ctx.fill();
+      ctx.restore();
+    }
     ctx.fillStyle='#8998af';ctx.textAlign='center';ctx.font='9px ui-monospace,monospace';
-    ctx.fillText('BAR →',W/2,H-7);
+    ctx.fillText('BAR → (CLICK TO SET START)',W/2,H-7);
     if (!score.raw.length) {
       ctx.fillStyle='#8796ab';ctx.font='13px ui-sans-serif,sans-serif';
       ctx.fillText('Paste text or code to produce a score',W/2,H/2);
@@ -1292,6 +1317,13 @@ for (let i = 0; i < 12; i++) {
     $('playingTime').textContent=humanTime(p*score.stats.durationSeconds)+' / '+humanTime(score.stats.durationSeconds);
     rafId=requestAnimationFrame(animate);
   }
+  let startBeat=0;
+  function updateStartDisplay() {
+    if (!score) return;
+    const p=score.beats>0?Math.max(0,Math.min(1,startBeat/score.beats)):0;
+    $('progressBar').style.width=(p*100)+'%';
+    $('playingTime').textContent=humanTime(p*score.stats.durationSeconds)+' / '+humanTime(score.stats.durationSeconds);
+  }
   async function play(raw=false) {
     if (document.hidden) return;
     const mode=raw?'raw':'composition';
@@ -1302,12 +1334,13 @@ for (let i = 0; i < 12; i++) {
     }
     const full=freshScore();
     if (!full || (!raw && !hasPlayableMix(full))) return;
+    if (startBeat>=full.beats) startBeat=0;
     const preview=raw?rawPreviewScore(full):full;
     const request=++playRequest;
     playbackMode=mode;syncTransportButtons();
     starting=true;$('transportStatus').textContent=raw?'Preparing raw input…':'Starting audio…';
     try {
-      const started=await player.play(preview,raw?{melody:true}:tracksEnabled(),volume(),raw?undefined:trackMixer());
+      const started=await player.play(preview,raw?{melody:true}:tracksEnabled(),volume(),raw?undefined:trackMixer(),startBeat);
       if (request!==playRequest) return;
       if (!started) throw new Error('Audio did not start. Try playing again.');
       $('transportStatus').textContent=raw?'Playing raw source':'Playing composition';
@@ -1507,7 +1540,23 @@ for (let i = 0; i < 12; i++) {
     $('sourceText').addEventListener('keydown',e=>{
       if (!e.isComposing && !e.repeat && (e.ctrlKey||e.metaKey) && e.key==='Enter') { e.preventDefault();regenerate(); }
     });
-    window.addEventListener('resize',draw);
+    $('pianoRoll').style.cursor='pointer';
+  $('pianoRoll').title='Click to set playback start point (double-click to reset to 00:00)';
+  $('pianoRoll').addEventListener('click',e=>{
+    if (!score) return;
+    const bounds=$('pianoRoll').getBoundingClientRect();
+    const L=36,R=12,plotW=Math.max(1,bounds.width-L-R);
+    const rel=(e.clientX-bounds.left-L)/plotW;
+    startBeat=rel<=0?0:Math.max(0,Math.min(score.beats-0.25,Math.round(rel*score.beats*4)/4));
+    const wasPlaying=player.playing, wasRaw=playbackMode==='raw';
+    draw();updateStartDisplay();
+    if (wasPlaying) play(wasRaw);
+  });
+  $('pianoRoll').addEventListener('dblclick',()=>{
+    if (!score) return;
+    startBeat=0;draw();updateStartDisplay();
+  });
+  window.addEventListener('resize',draw);
     // Do not resume a preview unexpectedly after returning to a hidden tab.
     document.addEventListener('visibilitychange',()=>{
       if (document.hidden && (starting || playbackMode || player.playing)) halt();
