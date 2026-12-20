@@ -20,4 +20,4 @@ The application lives in one HTML file. Run `node --test .github/check.mjs` with
 
 Keep the six-file layout. Never commit personal examples, recordings, exports, credentials, or environment files. Use a public alias and a GitHub noreply address for both commit identities.
 
-Preview, not a final release. [MIT license](LICENSE).
+Preview, not a final release. [MIT + NO CLAUDE License (`MITNC-1.0`)](LICENSE).
