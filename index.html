@@ -18,6 +18,8 @@ body{font-size:16px}.intro p{font-size:16px}.headingLabel{font-size:12px}.helper
 /* Raw-versus-polished listening stays local and never changes exports. */
 .rawCompare{display:flex;align-items:center;gap:13px;margin-top:17px;color:#a5b4c9;font-size:12px;line-height:1.5}
 .rawCompare button{border:1px solid #64768f;background:#1a2a36;color:#ddf5e5;border-radius:7px;padding:10px 13px;font:700 11px ui-monospace,monospace;white-space:nowrap}
+.legend[hidden]{display:none}
+.visualFallback:not([hidden]){position:absolute;inset:0;z-index:1;display:grid;place-items:center;margin:0;padding:20px;text-align:center;background:#0c1421;color:#a5b4c9;line-height:1.5}
 .rawCompare button:hover,.rawCompare button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);background:#24352a}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #d9ffad;outline-offset:3px}
 @media(max-width:520px){.rawCompare{flex-wrap:wrap;gap:7px}.editorBar{font-size:10px}.rangeEnds{font-size:10px}.trackTitle,.legend{font-size:10px}.helper{font-size:11px}}
@@ -27,6 +29,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .slideTop{gap:8px}.slideValue{flex-shrink:0}
   .stats{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:16px}
   .stats div:nth-child(odd){padding-left:0;border:0}
+}
+/* In high-contrast palettes, rely on the browser's native checked indicator. */
+@media(forced-colors:active){
+  .track input{position:static;opacity:1;width:20px;height:20px;appearance:auto}
+  .track .switch{display:none}
 }
 </style>
 </head>
@@ -56,7 +63,7 @@ for (let i = 0; i < 12; i++) {
         <div class="panelHeading settingsHeading"><div class="headingLabel"><span class="panelNum">02</span> MUSICAL INTERPRETATION</div><span class="helper">ADJUSTABLE ENGINE</span></div>
         <div class="sliderGroup heroSlider">
           <div class="slideTop"><label for="filter"><strong>Musical filtering</strong><small>From raw encoding to coherent composition</small></label><span class="slideValue" id="filterValue">65<span>%</span></span></div>
-          <input id="filter" type="range" min="0" max="100" value="65" aria-label="Musical filtering from raw to coherent">
+          <input id="filter" type="range" min="0" max="100" value="65" aria-label="Musical filtering from raw to coherent" aria-describedby="filterDescription">
           <div class="rangeEnds"><span>0 — RAW DATA</span><span>100 — MUSICAL</span></div>
           <p id="filterDescription" class="settingExplanation">Balances source fidelity with scale correction, melodic smoothing and timing cleanup.</p>
         </div>
@@ -75,9 +82,10 @@ for (let i = 0; i < 12; i++) {
       </section>
       <section class="panel right" aria-label="Composition playback, visualization, and export">
         <div class="panelHeading"><div class="headingLabel"><span class="panelNum">03</span> COMPOSITION OUTPUT</div><span class="liveTag" id="outputStatus">READY</span></div>
-        <div class="trackTitle"><span>GENERATIVE SCORE</span><span id="scoreKey">—</span></div>
-        <div class="visualization" id="visualContainer"><canvas id="pianoRoll" aria-label="Generated music piano roll. Pale marks show original unfiltered pitches."></canvas><div class="playhead" id="playhead"></div></div>
-        <div class="legend"><span><i class="dotMelody"></i> MELODY</span><span><i class="dotGhost"></i> RAW INPUT</span><span><i class="dotChords"></i> HARMONY</span></div>
+        <div class="trackTitle"><span id="scoreTitle">GENERATIVE SCORE</span><span id="scoreKey">—</span></div>
+        <div class="visualization" id="visualContainer"><canvas id="pianoRoll" role="img" aria-label="Generated music piano roll. Pale marks show original unfiltered pitches."></canvas><div class="playhead" id="playhead" aria-hidden="true"></div><p class="visualFallback" id="visualFallback" hidden>Piano roll unavailable in this browser. Playback and exports are still available.</p></div>
+        <div class="legend" id="compositionLegend"><span><i class="dotMelody"></i> MELODY</span><span><i class="dotGhost"></i> RAW INPUT</span><span><i class="dotChords"></i> HARMONY</span></div>
+        <div class="legend" id="rawLegend" hidden><span><i class="dotMelody"></i> RAW SOURCE NOTES</span></div>
         <div class="transport"><button id="play" class="playButton" type="button" aria-label="Play composition"><span id="playIcon">▶</span></button>
           <button id="stop" class="stopButton" type="button" aria-label="Stop playback">■</button>
           <div class="transportText"><strong id="transportStatus" role="status" aria-live="polite">Ready to play</strong><span id="playingTime">00:00 / 00:00</span></div>
@@ -125,6 +133,13 @@ for (let i = 0; i < 12; i++) {
     return t*t*(3-2*t);
   };
 
+  // Stretch the first eighth of each beat and compress the second.
+  // Both melody and backing percussion use the same subdivision warp.
+  function swungBeat(beat, amount) {
+    const phase=beat-Math.floor(beat);
+    return beat+amount*Math.min(phase,1-phase);
+  }
+
   /** FNV-1a on Unicode code points, deterministic across JS engines. */
   function hashText(str) {
     let h = 2166136261 >>> 0;
@@ -150,13 +165,27 @@ for (let i = 0; i < 12; i++) {
   function getSourceUnits(text, budget) {
     const chars = Array.from(String(text));
     const count = Math.min(chars.length, budget);
+    const anchors = Array.from({length:count},(_,i)=>count===chars.length ? i :
+      Math.floor(i*(chars.length-1)/Math.max(1,count-1)));
+    const indices = anchors.slice();
+    // An unlucky whitespace-only sample must not silence a nonempty source.
+    // Recover the nearest sounding symbol in each occupied sampling slot,
+    // retaining the slot's timing and all original code-point offsets.
+    if (count>0 && count<chars.length && anchors.every(i=>classify(chars[i])==='space')) {
+      const distance=Array(count).fill(Infinity);
+      let slot=0;
+      for (let i=0;i<chars.length;i++) {
+        if (classify(chars[i])==='space') continue;
+        while (slot+1<count && Math.abs(i-anchors[slot+1])<Math.abs(i-anchors[slot])) slot++;
+        const d=Math.abs(i-anchors[slot]);
+        if (d<distance[slot]) {indices[slot]=i;distance[slot]=d;}
+      }
+    }
     const out = [];
     let cursor=0, depth=0;
     for (let i=0; i<count; i++) {
-      // Sample evenly over the whole document, but scan every preceding
-      // delimiter so unsampled syntax cannot change a retained note's pitch.
-      const index = count===chars.length ? i :
-        Math.floor(i*(chars.length-1)/Math.max(1,count-1));
+      // Scan every preceding delimiter, including those missed by sampling.
+      const index = indices[i];
       while (cursor<index) {
         const ch=chars[cursor++];
         if (ch==='{' || ch==='(' || ch==='[') depth++;
@@ -334,11 +363,7 @@ for (let i = 0; i < 12; i++) {
       // Note: tonal correction is gradual; the 0 setting is byte-for-byte raw mapping.
       const pitch=Math.round(rawPitch*(1-filter)+targetPitch*filter);
       const quantized=Math.round((i*step)/.25)*.25;
-      // Stretch the first eighth of each beat and compress the second.
-      // Interpolate sixteenth subdivisions so the groove stays ordered.
-      const phase=quantized-Math.floor(quantized);
-      const swing=style.swing*Math.min(phase,1-phase);
-      const targetBeat=clamp(quantized+swing,0,beats-.06);
+      const targetBeat=clamp(swungBeat(quantized,style.swing),0,beats-.06);
       const beat=clamp(rawBeat*(1-filter)+targetBeat*filter,0,beats-.06);
       const targetDuration=clamp(Math.round(step*4)/4*.90,Math.min(.17,step),Math.min(1.50,step*1.30));
       const duration=clamp(rawDuration*(1-filter)+targetDuration*filter,.06,beats-beat);
@@ -384,10 +409,11 @@ for (let i = 0; i < 12; i++) {
             chords.push(note(pitch,barBeat+2.01,1.7,pulseVelocity,'chords'));
           }
         }
-        // Root and fifth bass pattern, only once complexity warrants it.
+        // Keep the bass monophonic: release the root before the fifth enters.
         const rootPitch = chordPitch(tonic,scale,degree,36,0);
-        bass.push(note(rootPitch,barBeat,Math.min(3.8,1.65+accompaniment*1.5),40+accompaniment*52,'bass'));
-        if (accompaniment>.33) {
+        const hasFifth = accompaniment>.33;
+        bass.push(note(rootPitch,barBeat,Math.min(hasFifth?2:3.8,1.65+accompaniment*1.5),40+accompaniment*52,'bass'));
+        if (hasFifth) {
           const fifth=chordPitch(tonic,scale,degree,36,2);
           bass.push(note(fifth,barBeat+2,1.6,36+accompaniment*47,'bass'));
         }
@@ -396,7 +422,7 @@ for (let i = 0; i < 12; i++) {
             if (beat===0 || beat===2) drums.push(note(36,barBeat+beat,.14,Math.round(46+60*accompaniment),'drums',{kind:'kick'}));
             if (beat===1 || beat===3) drums.push(note(38,barBeat+beat,.12,Math.round(42+58*accompaniment),'drums',{kind:'snare'}));
             if (accompaniment>.45) for (let half=0;half<2;half++) {
-              drums.push(note(42,barBeat+beat+half*.5,.07,Math.round(25+43*accompaniment),'drums',{kind:'hat'}));
+              drums.push(note(42,swungBeat(barBeat+beat+half*.5,style.swing*filter),.07,Math.round(25+43*accompaniment),'drums',{kind:'hat'}));
             }
           }
         }
@@ -504,6 +530,10 @@ for (let i = 0; i < 12; i++) {
     }
     const beats=finiteNumber(score.beats,'score duration',0,MAX_TICK/PPQ);
     const endTick=Math.round(beats*PPQ);
+    // A score snapshot carries the requested master volume. Keep note velocities
+    // intact for editing, and represent the mix as a standard MIDI CC7 setting.
+    const channelVolume=score.volume===undefined?null:
+      Math.round(finiteNumber(score.volume,'channel volume',0,1)*127);
     const head=makeTrack([
       {tick:0,order:0,data:[0xff,0x51,0x03,(tempo>>16)&255,(tempo>>8)&255,tempo&255]},
       {tick:0,order:1,data:[0xff,0x58,0x04,4,2,24,8]}
@@ -513,7 +543,8 @@ for (let i = 0; i < 12; i++) {
     const chunks=[head];
     for (const [kind,channel,program] of settings) {
       const events=[], notes=prepareNotes(score.tracks[kind]===undefined?[]:score.tracks[kind],beats,endTick);
-      if (program !== null) events.push({tick:0,order:0,data:[0xc0|channel,program]});
+      if (program !== null) events.push({tick:0,order:-1,data:[0xc0|channel,program]});
+      if (channelVolume!==null) events.push({tick:0,order:0,data:[0xb0|channel,7,channelVolume]});
       for (const n of notes) {
         events.push({tick:n.start,order:2,data:[0x90|channel,n.pitch,n.velocity]});
         events.push({tick:n.end,order:1,data:[0x80|channel,n.pitch,0]});
@@ -592,7 +623,8 @@ for (let i = 0; i < 12; i++) {
   }
   function addTone(graph,n,time,tempo,voice) {
     const {ctx}=graph, owned=voiceNodes(graph);
-    const start=time+n.beat*60/tempo, duration=Math.max(.035,n.duration*60/tempo), end=start+duration;
+    // Scale the envelope to the score duration, including short notes at high tempos.
+    const start=time+n.beat*60/tempo, duration=n.duration*60/tempo, end=start+duration;
     const o=owned.add(ctx.createOscillator()), g=owned.add(ctx.createGain());
     o.type=['sawtooth','square','triangle'].includes(voice)?voice:'sine';
     o.frequency.setValueAtTime(freq(n.pitch),start);
@@ -625,7 +657,9 @@ for (let i = 0; i < 12; i++) {
   }
   function addDrum(graph,n,time,tempo) {
     const {ctx}=graph, owned=voiceNodes(graph), start=time+n.beat*60/tempo;
-    const kick=n.kind==='kick', snare=n.kind==='snare', duration=kick?.24:snare?.13:.055;
+    const kick=n.kind==='kick', snare=n.kind==='snare';
+    // Keep the natural percussion decay, but never extend it past the score note.
+    const duration=Math.min(kick?.24:snare?.13:.055,n.duration*60/tempo);
     const source=owned.add(kick?ctx.createOscillator():ctx.createBufferSource());
     const gain=owned.add(ctx.createGain());
     if (kick) {
@@ -640,7 +674,7 @@ for (let i = 0; i < 12; i++) {
     }
     const peak=Math.max(.0001,n.velocity/127*(kick?.28:snare?.17:.055));
     gain.gain.setValueAtTime(0,start);
-    gain.gain.linearRampToValueAtTime(peak,start+.002);
+    gain.gain.linearRampToValueAtTime(peak,start+Math.min(.002,duration*.2));
     gain.gain.exponentialRampToValueAtTime(.0001,start+duration);
     connectVoice(ctx,gain,graph.mix,n,owned);owned.finish(source);
     source.start(start);source.stop(start+duration+.01);
@@ -686,7 +720,10 @@ for (let i = 0; i < 12; i++) {
       const context=this.context;
       try {await context.resume();}
       catch (error) {if (generation!==this.generation) return false;throw error;}
-      if (generation!==this.generation || context!==this.context || context.state==='closed') return false;
+      if (generation!==this.generation || context!==this.context) return false;
+      // A resolved resume is not proof that audio can actually run (e.g.
+      // an interruption or a context closure during startup).
+      if (context.state!=='running') throw new Error('Audio context is not running. Try playing again.');
       const t=context.currentTime+.08;
       const graph=schedule(context,score,t,enabled,this.volume);
       this.graph=graph;this.sources=Array.from(graph.sources);
@@ -816,11 +853,22 @@ for (let i = 0; i < 12; i++) {
   function tracksEnabled() {
     return Object.fromEntries(['melody','chords','bass','drums'].map(t=>[t,$(t+'Enabled').checked]));
   }
+  // A checked track can still be empty (e.g. backing at zero filtering).
+  function hasPlayableMix(full=score) {
+    return !!full && Object.entries(tracksEnabled()).some(([name,enabled])=>enabled && full.tracks[name].length>0);
+  }
+  function syncMixAvailability() {
+    const playable=hasPlayableMix();
+    $('play').disabled=!playable;
+    if (!playbackMode && score) $('transportStatus').textContent=!score.raw.length?'Enter some text to compose':
+      playable?'Ready to play':'Enable a track with notes to play the composition';
+  }
   function volume() { return Math.max(0,Math.min(100,Number($('volume').value)||0))/100; }
   function updateVolume(value) {
     const percent=Math.round(Math.max(0,Math.min(100,Number(value)||0)));
     $('volume').value=percent;$('volumeNumber').value=percent;
     $('volume').style.setProperty('--fill',percent+'%');
+    $('volume').setAttribute('aria-valuetext',percent+' percent');
     player.setVolume(percent/100);
   }
   function humanTime(seconds) {
@@ -835,6 +883,9 @@ for (let i = 0; i < 12; i++) {
     const el=$(id),value=Number(el.value);
     el.style.setProperty('--fill',value+'%');
     $(id+'Value').innerHTML=value+'<span>%</span>';
+    const meaning=id==='filter' ? (value===0?'raw mapping':value<=30?'light correction':
+      value<=70?'balanced interpretation':value<100?'structured composition':'maximum musical filtering') : '';
+    el.setAttribute('aria-valuetext',value+' percent'+(meaning?', '+meaning:''));
     if (id==='filter') $('filterDescription').textContent= value===0 ?
       'Literal character-derived pitches, velocities and timing. No correction or accompaniment.' :
       value<=30 ? 'Mostly literal source mapping with light melodic and rhythmic correction.' :
@@ -849,12 +900,20 @@ for (let i = 0; i < 12; i++) {
     $('play').setAttribute('aria-label',composition?'Stop composition':'Play composition');
     $('rawIcon').textContent=raw?'■':'▶';
     $('rawPreview').setAttribute('aria-pressed',String(raw));
+    $('scoreTitle').textContent=raw?'RAW SOURCE SCORE':'GENERATIVE SCORE';
+    $('compositionLegend').hidden=raw;$('rawLegend').hidden=!raw;
+    $('pianoRoll').setAttribute('aria-label',raw?'Raw source notes piano roll. No accompaniment.':
+      'Generated music piano roll. Pale marks show original unfiltered pitches.');
+    if (score) {
+      $('scoreKey').textContent=raw?'UNFILTERED':score.keyName+' · '+engine.STYLES[score.style].label.toUpperCase();
+      draw();
+    }
   }
   function halt() {
     playRequest++;starting=false;
     player.stop(); $('transportStatus').textContent='Ready to play';
     $('outputStatus').textContent='READY'; $('playhead').style.opacity='0';
-    playbackMode=null;syncTransportButtons();
+    playbackMode=null;syncTransportButtons();syncMixAvailability();
     $('progressBar').style.width='0%';
     document.querySelector('.miniLevel').classList.remove('active');
     if (rafId) {cancelAnimationFrame(rafId);rafId=null;}
@@ -882,8 +941,7 @@ for (let i = 0; i < 12; i++) {
       $('statAnalyzed').textContent=score.stats.usedCharacters;
       $('statMotifs').textContent=score.stats.uniqueMotifs;
       $('playingTime').textContent='00:00 / '+humanTime(score.stats.durationSeconds);
-      $('transportStatus').textContent=score.raw.length?'Ready to play':'Enter some text to compose';
-      $('play').disabled=!score.raw.length;
+      syncMixAvailability();
       $('rawPreview').disabled=!score.raw.length;
       $('midiExport').disabled=!score.raw.length;
       $('wavExport').disabled=rendering||!score.raw.length;
@@ -891,7 +949,7 @@ for (let i = 0; i < 12; i++) {
       $('outputStatus').textContent=score.raw.length?'READY':'EMPTY';
       draw();
       setMessage(score.sourceLength > score.stats.usedCharacters ?
-        `Analyzed ${score.stats.usedCharacters} evenly sampled symbols from ${score.sourceLength}.`:
+        `Analyzed ${score.stats.usedCharacters} sampled symbols from ${score.sourceLength}.`:
         'Score generated locally. '+score.stats.uniqueMotifs+' recurring motif(s) detected. White-outline notes show raw pitches.');
     } catch (e) {
       score=null;
@@ -924,7 +982,11 @@ for (let i = 0; i < 12; i++) {
     if (bounds.width<=0 || bounds.height<=0) return;
     const dpr=Math.min(2,window.devicePixelRatio || 1);
     canvas.width=Math.round(bounds.width*dpr);canvas.height=Math.round(bounds.height*dpr);
-    const ctx=canvas.getContext('2d');ctx.scale(dpr,dpr);
+    const ctx=canvas.getContext('2d');
+    $('visualFallback').hidden=!!ctx;
+    canvas.setAttribute('aria-hidden',String(!ctx));
+    if (!ctx) return; // Visualization is optional; keep the score and transport usable.
+    ctx.scale(dpr,dpr);
     const W=bounds.width,H=bounds.height;
     const L=36,R=12,T=18,B=24,plotW=W-L-R,plotH=H-T-B;
     ctx.fillStyle='#0c1421';ctx.fillRect(0,0,W,H);
@@ -950,7 +1012,8 @@ for (let i = 0; i < 12; i++) {
         ctx.fillText(String(beat/4+1).padStart(2,'0'),xx+4,11);
       }
     }
-    const toggled=tracksEnabled();
+    const raw=playbackMode==='raw';
+    const toggled=raw?{melody:true}:tracksEnabled();
     // Harmony and bass are intentionally lower contrast to keep source line prominent.
     for (const name of ['chords','bass']) {
       if (!toggled[name]) continue;
@@ -961,12 +1024,12 @@ for (let i = 0; i < 12; i++) {
     }
     if (toggled.melody) {
       ctx.strokeStyle='rgba(215,231,244,.38)'; ctx.lineWidth=1;
-      for (const n of score.raw) {
+      if (!raw) for (const n of score.raw) {
         const xx=x(n.beat),yy=y(n.pitch),ww=Math.max(2,n.duration/score.beats*plotW-1);
         ctx.strokeRect(xx+.5,yy+.5,ww,Math.max(2,pitchH-1));
       }
       ctx.fillStyle='#b7ff86';
-      for (const n of score.tracks.melody) {
+      for (const n of (raw?score.raw:score.tracks.melody)) {
         roundedRect(ctx,x(n.beat),y(n.pitch),Math.max(2.3,n.duration/score.beats*plotW-1),Math.max(2.4,pitchH-1),1.3);
       }
     }
@@ -988,6 +1051,7 @@ for (let i = 0; i < 12; i++) {
     rafId=requestAnimationFrame(animate);
   }
   async function play(raw=false) {
+    if (document.hidden) return;
     const mode=raw?'raw':'composition';
     if (player.playing || starting) {
       const same=playbackMode===mode;
@@ -995,14 +1059,15 @@ for (let i = 0; i < 12; i++) {
       if (same) return;
     }
     const full=freshScore();
-    if (!full) return;
+    if (!full || (!raw && !hasPlayableMix(full))) return;
     const preview=raw?rawPreviewScore(full):full;
     const request=++playRequest;
     playbackMode=mode;syncTransportButtons();
     starting=true;$('transportStatus').textContent=raw?'Preparing raw input…':'Starting audio…';
     try {
       const started=await player.play(preview,raw?{melody:true}:tracksEnabled(),volume());
-      if (request!==playRequest || !started) return;
+      if (request!==playRequest) return;
+      if (!started) throw new Error('Audio did not start. Try playing again.');
       $('transportStatus').textContent=raw?'Playing raw source':'Playing composition';
       $('outputStatus').textContent='PLAYING';
       document.querySelector('.miniLevel').classList.add('active');
@@ -1058,7 +1123,11 @@ for (let i = 0; i < 12; i++) {
     $('style').addEventListener('change',()=>{$('bpm').value=engine.STYLES[$('style').value].bpm;regenerate();});
     for (const name of ['key','bpm','bars']) $(name).addEventListener('change',regenerate);
     for (const name of ['melody','chords','bass','drums']) {
-      $(name+'Enabled').addEventListener('change',()=>{draw();if(player.playing||starting)halt();});
+      $(name+'Enabled').addEventListener('change',()=>{
+        syncMixAvailability();
+        if (playbackMode==='raw') return; // Raw listening ignores the composition mix.
+        if (player.playing||starting) halt(); else draw();
+      });
     }
     $('generate').addEventListener('click',regenerate);
     $('play').addEventListener('click',()=>play(false));$('stop').addEventListener('click',halt);
@@ -1070,6 +1139,10 @@ for (let i = 0; i < 12; i++) {
       if ((e.ctrlKey||e.metaKey) && e.key==='Enter') { e.preventDefault();regenerate(); }
     });
     window.addEventListener('resize',draw);
+    // Do not resume a preview unexpectedly after returning to a hidden tab.
+    document.addEventListener('visibilitychange',()=>{
+      if (document.hidden && (starting || playbackMode || player.playing)) halt();
+    });
     window.addEventListener('pagehide',halt);
     if ('ResizeObserver' in window) new ResizeObserver(draw).observe($('visualContainer'));
     regenerate();
