@@ -1271,6 +1271,38 @@ function assertTransport(ui,mode) {
   assert.equal(ui.element('rawIcon').textContent,mode==='raw'?'■':'▶');
   assert.equal(ui.element('rawPreview').attrs['aria-pressed'],String(mode==='raw'));
 }
+test('roll seeking preserves Raw and Composition without autoplay or stale starts',async()=>{
+  for (const [button,mode] of [['play','composition'],['rawPreview','raw']]) {
+    const ui=transportHarness(), roll=ui.element('pianoRoll');
+    roll.getBoundingClientRect=()=>({left:0,width:800,height:0});
+    roll.events.click({clientX:224});
+    assert.equal(ui.pending.length,0);
+    const first=ui.click(button);
+    assert.equal(ui.pending[0].args[4],4);
+    roll.events.click({clientX:412});
+    assert.equal(ui.pending.length,2);
+    assert.equal(ui.pending[1].args[4],8);
+    ui.pending[1].finish();await Promise.resolve();
+    ui.pending[0].finish();await first;
+    assertTransport(ui,mode);
+    assert.equal(ui.player.playing,true);
+    roll.events.click({clientX:600});
+    assert.equal(ui.pending.length,3);
+    assert.equal(ui.pending[2].args[4],12);
+    ui.pending[2].finish();await Promise.resolve();
+    roll.events.click({clientX:600,detail:2});
+    assert.equal(ui.pending.length,3);
+    roll.events.dblclick();
+    assert.equal(ui.pending.length,4);
+    assert.equal(ui.pending[3].args[4],0);
+    ui.pending[3].finish();await Promise.resolve();
+    assertTransport(ui,mode);
+    assert.equal(ui.player.playing,true);
+    await ui.click(button);
+    assertTransport(ui,null);
+    assert.equal(ui.pending.length,4);
+  }
+});
 test('source tracing is explicit, follows the score clock, and selects whole Unicode characters',async()=>{
   const ui=transportHarness(),editor=ui.element('sourceText'), selections=[];
   const show=()=>ui.click('showSourceNote'), message=()=>ui.element('sourceTraceMessage').textContent;

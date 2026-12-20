@@ -1259,10 +1259,7 @@ for (let i = 0; i < 12; i++) {
       const jump=document.createElement('button');jump.type='button';jump.className='barJump';
       jump.textContent='Bar '+String(idx+1).padStart(2,'0');
       jump.title='Jump playback start to Bar '+(idx+1);
-      jump.addEventListener('click',()=>{
-        startBeat=idx*4;draw();updateStartDisplay();
-        if (player.playing) play(playbackMode==='raw');
-      });
+      jump.addEventListener('click',()=>setStartMarker(idx*4));
       const srcTag=document.createElement('span');srcTag.className='barSrc';
       srcTag.textContent=slot.sourceBar!==idx?'(src '+String(slot.sourceBar+1).padStart(2,'0')+')':'';
       head.append(jump,srcTag);
@@ -1647,6 +1644,16 @@ for (let i = 0; i < 12; i++) {
     $('progressBar').style.width=(p*100)+'%';
     $('playingTime').textContent=humanTime(p*score.stats.durationSeconds)+' / '+humanTime(score.stats.durationSeconds);
   }
+  function setStartMarker(beat) {
+    if (!score) return;
+    startBeat=beat;
+    draw();updateStartDisplay();
+    if (player.playing || starting) {
+      const raw=playbackMode==='raw';
+      halt();
+      void play(raw);
+    }
+  }
   async function play(raw=false) {
     if (document.hidden) return;
     const mode=raw?'raw':'composition';
@@ -1910,7 +1917,7 @@ for (let i = 0; i < 12; i++) {
       if (Number($('loopEndBar').value)<Number($('loopStartBar').value)) $('loopStartBar').value=$('loopEndBar').value;
       draw();if(player.playing){const wasRaw=playbackMode==='raw';halt();play(wasRaw);}
     });
-    $('clearStartBtn')?.addEventListener('click',()=>{startBeat=0;draw();updateStartDisplay();});
+    $('clearStartBtn')?.addEventListener('click',()=>setStartMarker(0));
     $('arrangerReset')?.addEventListener('click',()=>{if(!baseScore)return;arrangement=defaultArrangement(baseScore.bars);rebuildFromArrangement();});
     $('arrangerUnmuteAll')?.addEventListener('click',()=>{
       for (const s of arrangement) s.muted={melody:false,chords:false,bass:false,drums:false};
@@ -1960,19 +1967,13 @@ for (let i = 0; i < 12; i++) {
     $('pianoRoll').style.cursor='pointer';
   $('pianoRoll').title='Click to set playback start point (double-click to reset to 00:00)';
   $('pianoRoll').addEventListener('click',e=>{
-    if (!score) return;
+    if (!score || e.detail>1) return;
     const bounds=$('pianoRoll').getBoundingClientRect();
     const L=36,R=12,plotW=Math.max(1,bounds.width-L-R);
     const rel=(e.clientX-bounds.left-L)/plotW;
-    startBeat=rel<=0?0:Math.max(0,Math.min(score.beats-0.25,Math.round(rel*score.beats*4)/4));
-    const wasPlaying=player.playing, wasRaw=playbackMode==='raw';
-    draw();updateStartDisplay();
-    if (wasPlaying) play(wasRaw);
+    setStartMarker(rel<=0?0:Math.max(0,Math.min(score.beats-0.25,Math.round(rel*score.beats*4)/4)));
   });
-  $('pianoRoll').addEventListener('dblclick',()=>{
-    if (!score) return;
-    startBeat=0;draw();updateStartDisplay();
-  });
+  $('pianoRoll').addEventListener('dblclick',()=>setStartMarker(0));
   window.addEventListener('resize',draw);
     // Do not resume a preview unexpectedly after returning to a hidden tab.
     document.addEventListener('visibilitychange',()=>{
