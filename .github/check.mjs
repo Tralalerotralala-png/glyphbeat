@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 export const ALLOWED_FILES = Object.freeze([
   '.github/check.mjs', '.github/workflows/check.yml', '.gitignore',
-  'README.md', 'LICENSE', 'index.html',
+  'README.md', 'LICENSE', 'index.html', 'icon.svg', 'manifest.webmanifest',
 ]);
 
 const NOREPLY = /^(?:\d+\+)?[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?(?:\[bot\])?@users\.noreply\.github\.com$/i;

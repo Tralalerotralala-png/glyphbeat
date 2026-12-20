@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Glyphbeat Mayan Zero Music Note Icon">
+  <defs>
+    <linearGradient id="gbBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#131c28"/>
+      <stop offset="100%" stop-color="#090d14"/>
+    </linearGradient>
+    <linearGradient id="gbAccent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#c9ff8a"/>
+      <stop offset="55%" stop-color="#69e6b8"/>
+      <stop offset="100%" stop-color="#f2c96b"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#gbBg)" stroke="url(#gbAccent)" stroke-width="5"/>
+  <!-- Music note stem + stepped Mayan wave flag -->
+  <path d="M77 82 V24 H88 C94 24 101 29 104 37 C98 35 93 36 88 40 V48 C94 46 100 49 103 55 C97 54 92 56 88 60 V82 Z" fill="url(#gbAccent)"/>
+  <!-- Mayan numeral zero (shell glyph) acting as the musical notehead -->
+  <g transform="translate(56 86) rotate(-14)">
+    <path d="M-34 0 C-34 -16 -18 -23 0 -23 C18 -23 34 -16 34 0 C34 15 19 22 0 22 C-19 22 -34 15 -34 0 Z" fill="url(#gbAccent)"/>
+    <!-- Inner carved shell band -->
+    <path d="M-24 -2 C-15 -11 15 -11 24 -2 C18 4 -18 4 -24 -2 Z" fill="#0c1421"/>
+    <!-- Three Mayan zero shell petals / segments -->
+    <path d="M-22 6 C-16 14 -9 16 -5 15 L-9 5 Z" fill="#0c1421"/>
+    <path d="M-4 6 L4 6 L3 16 C1 17 -1 17 -3 16 Z" fill="#0c1421"/>
+    <path d="M22 6 C16 14 9 16 5 15 L9 5 Z" fill="#0c1421"/>
+  </g>
+</svg>

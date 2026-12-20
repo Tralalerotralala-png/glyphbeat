@@ -3,6 +3,8 @@
 !/README.md
 !/LICENSE
 !/index.html
+!/icon.svg
+!/manifest.webmanifest
 !/.github/
 /.github/*
 !/.github/check.mjs
