@@ -14,7 +14,9 @@ No installation, account, uploads, or autosave. Exports omit source text and fin
 
 ## Development
 
-The app lives in one HTML file. Run `node --test .github/check.mjs` using Node.js 20 or newer. The GitHub workflow runs the same checks.
+**Slow-turn directive.** Slowness is a bug. After an interactive turn with 10+ minutes of active work, diagnose avoidable delay. Make only safe, verified, reversible improvements to a recurring default path; preserve accuracy, verification and scope. If no improvement is safe, say so and stop. Never count passive waits as work or claim the `slow-turn-retro` hook is active unless it has been installed and verified. Scheduled, headless and subagent runs do not trigger a retro. See the project's restricted master prompt for the hook specification.
+
+The application lives in one HTML file. Run `node --test .github/check.mjs` with Node.js 20 or newer. The included GitHub workflow runs the same checks when used on GitHub.
 
 Keep the six-file layout. Never commit personal examples, recordings, exports, credentials, or environment files. Use a public alias and a GitHub noreply address for both commit identities.
 
