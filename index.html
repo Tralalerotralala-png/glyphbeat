@@ -15,9 +15,29 @@
 /* Comfortable controls without external fonts or resources. */
 body{font-size:16px}.intro p{font-size:16px}.headingLabel{font-size:12px}.helper{font-size:12px}.sourceFooter{font-size:11px}.field label{font-size:12px}.trackName{font-size:14px}.trackName small{font-size:12px}.exportNote,.privacyNote{font-size:12px;line-height:1.55;color:#a5b4c9}.privacyNote{margin:13px 0 0}.panelNum{display:none}.eyebrow{font-size:12px}.tinyButton{font-size:11px}.editorBar .tinyButton+.tinyButton{margin-left:0}.generateButton{justify-content:center;font-size:13px}.exportButtons button{font-size:13px}.transportText strong{font-size:14px}.transportText span{font-size:12px}.volumeRow{display:flex;align-items:center;gap:14px;margin-top:20px}.volumeRow>label:first-child{font:12px ui-monospace,monospace;color:#a5b4c9}.volumeRow>input{flex:1;min-width:40px}.volumeValue{display:flex;align-items:center;gap:4px;color:var(--accent)}.volumeValue input{width:55px;padding:6px 4px;border:1px solid #3a485b;border-radius:6px;background:#0d1421;color:var(--cream);font-size:14px;text-align:center}.volumeValue span{font-size:12px}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.stats span{font-size:11px}footer{font-size:11px;letter-spacing:.04em}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}@media(max-width:520px){.headingLabel{font-size:11px}.helper{font-size:10px}.exportButtons button{font-size:12px}.stats span{font-size:10px}.sourceFooter{font-size:10px}.volumeRow{gap:10px}}
 
+/* Keep optional waveform controls below the main composition options. */
+.instrumentOptions{margin-top:20px;padding-top:12px;border-top:1px solid var(--border)}
+.instrumentOptions summary{width:fit-content;cursor:pointer;padding:5px 0;font-size:13px;color:#c6d5e8}
+.instrumentOptions summary:focus-visible{outline:3px solid #d9ffad;outline-offset:3px}
+.instrumentOptions p{font-size:12px;line-height:1.5;color:#a5b4c9;margin:7px 0 0}
+.instrumentOptions .controlsGrid{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px;gap:13px}
+.instrumentOptions select{padding-inline:8px}
+.instrumentReset{align-self:end;min-height:42px;margin-left:0;text-align:left}
+@media(max-width:380px){.instrumentOptions .controlsGrid{grid-template-columns:1fr}}
+/* Settings are explicit local file transfers, not source or app storage. */
+.settingsFiles{margin-top:14px}
+.settingsFileActions{display:flex;flex-wrap:wrap;gap:4px 12px}
+.settingsFileActions .tinyButton{margin-left:0;min-height:32px}
+.settingsFileNote,.settingsFileStatus{margin:3px 0 0;color:#a5b4c9;font-size:12px;line-height:1.5}
+.settingsFileStatus:empty{margin:0}
 /* Raw-versus-polished listening stays local and never changes exports. */
 .rawCompare{display:flex;align-items:center;gap:13px;margin-top:17px;color:#a5b4c9;font-size:12px;line-height:1.5}
 .rawCompare button{border:1px solid #64768f;background:#1a2a36;color:#ddf5e5;border-radius:7px;padding:10px 13px;font:700 11px ui-monospace,monospace;white-space:nowrap}
+.sourceTrace{margin-top:10px;font-size:12px;color:#a5b4c9}
+.sourceTrace summary{cursor:pointer;width:fit-content;padding:4px 0}
+.sourceTrace summary:focus-visible{outline:3px solid #d9ffad;outline-offset:3px}
+.sourceTrace button{margin-left:0;padding:8px 5px}
+.sourceTrace p{min-height:1.4em;margin:0;overflow-wrap:anywhere}
 .legend[hidden]{display:none}
 .visualFallback:not([hidden]){position:absolute;inset:0;z-index:1;display:grid;place-items:center;margin:0;padding:20px;text-align:center;background:#0c1421;color:#a5b4c9;line-height:1.5}
 .rawCompare button:hover,.rawCompare button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);background:#24352a}
@@ -30,12 +50,32 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .stats{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:16px}
   .stats div:nth-child(odd){padding-left:0;border:0}
 }
+/* One disclosure adds audio controls to the existing arrangement rows. */
+.trackGroup{border-bottom:1px solid #293344}
+.trackGroup>.track{border-bottom:0}
+.mixToggle{min-height:36px;padding:4px 9px;border:1px solid #536481;border-radius:6px;
+  background:#1b2434;color:#d8e3f3;font-size:12px;text-align:left;white-space:normal}
+.mixToggle[aria-expanded=true],.mixToggle:hover{border-color:var(--accent)}
+.mixNote{margin:0 0 6px;color:#a5b4c9;font-size:12px;line-height:1.5}
+.trackMixControls[hidden]{display:none}
+.trackMixControls{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:0 0 8px 15px;
+  color:#d8e3f3;font-size:12px}
+.trackMixLevel,.trackMixChecks,.trackMixChecks label{display:flex;align-items:center;gap:8px;min-height:30px}
+.trackMixLevel{flex:1 1 9rem;min-width:0}
+.trackMixLevel input{flex:1 1 auto;width:auto;min-width:44px;background:
+  linear-gradient(to right,var(--accent) var(--fill,100%),#3a4456 var(--fill,100%))}
+.trackMixLevel span:last-child{min-width:4ch;text-align:right;font-variant-numeric:tabular-nums}
+.trackMixChecks{flex-wrap:wrap;column-gap:14px}
+.trackMixChecks label{gap:4px;cursor:pointer}
+.trackMixChecks input{accent-color:var(--accent)}
+@media(forced-colors:active){.trackMixLevel input[type=range]{appearance:auto;background:Canvas}}
 /* In high-contrast palettes, rely on the browser's native checked indicator. */
 @media(forced-colors:active){
   .track input{position:static;opacity:1;width:20px;height:20px;appearance:auto}
   .track .switch{display:none}
 }
-</style>
+.sourceFooter{flex-wrap:wrap}.sourceFooter .tinyButton{min-height:24px;margin-left:0}#transportStatus:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+  </style>
 </head>
 <body>
   <header class="topbar">
@@ -51,7 +91,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       <section class="panel left" aria-label="Source input and generation settings">
         <div class="panelHeading"><div class="headingLabel"><span class="panelNum">01</span> SOURCE MATERIAL</div><span class="helper" id="sourceCount">0 characters</span></div>
         <div class="editorBar"><span class="editorLights"><i></i><i></i><i></i></span><span id="sourceType">arbitrary text / code</span><button id="sampleButton" class="tinyButton" type="button">EXAMPLE</button><button id="clearButton" class="tinyButton" type="button">CLEAR</button></div>
-        <textarea id="sourceText" autocomplete="off" aria-label="Text or source code to turn into music" spellcheck="false" placeholder="Paste absolutely anything here: source code, poetry, JSON, equations, random characters…">function fibonacci(n) {
+        <textarea id="sourceText" aria-describedby="sourceKeys" aria-keyshortcuts="Control+Enter Meta+Enter" autocomplete="off" aria-label="Text or source code to turn into music" spellcheck="false" placeholder="Paste absolutely anything here: source code, poetry, JSON, equations, random characters…">function fibonacci(n) {
   if (n <= 1) return n;
   return fibonacci(n - 1) + fibonacci(n - 2);
 }
@@ -59,7 +99,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 for (let i = 0; i < 12; i++) {
   console.log(fibonacci(i));
 }</textarea>
-        <div class="sourceFooter"><span>INPUT IS PROCESSED LOCALLY</span><span>NO AUTOSAVE</span></div>
+        <div class="sourceFooter"><span>LOCAL INPUT · NO AUTOSAVE</span><span id="sourceKeys">Generate: Ctrl+Enter or ⌘+Enter</span><button id="goPlayback" class="tinyButton" type="button">Go to playback</button></div>
         <div class="panelHeading settingsHeading"><div class="headingLabel"><span class="panelNum">02</span> MUSICAL INTERPRETATION</div><span class="helper">ADJUSTABLE ENGINE</span></div>
         <div class="sliderGroup heroSlider">
           <div class="slideTop"><label for="filter"><strong>Musical filtering</strong><small>From raw encoding to coherent composition</small></label><span class="slideValue" id="filterValue">65<span>%</span></span></div>
@@ -78,7 +118,26 @@ for (let i = 0; i < 12; i++) {
           <div class="field"><label for="bpm">TEMPO · BPM</label><input type="number" id="bpm" min="50" max="200" value="82" step="1"></div>
           <div class="field"><label for="bars">LENGTH</label><select id="bars"><option value="4">4 bars</option><option value="8" selected>8 bars</option><option value="16">16 bars</option></select></div>
         </div>
+        <details class="instrumentOptions">
+          <summary>Advanced instruments</summary>
+          <p>Style defaults follow the selected style. MIDI approximates custom sounds.</p>
+          <div class="controlsGrid">
+            <div class="field"><label for="melodyVoice">Melody waveform</label><select id="melodyVoice"><option value="">Style default</option><option value="sine">Sine</option><option value="triangle">Triangle</option><option value="square">Square</option><option value="sawtooth">Sawtooth</option></select></div>
+            <div class="field"><label for="chordsVoice">Harmony waveform</label><select id="chordsVoice"><option value="">Style default</option><option value="sine">Sine</option><option value="triangle">Triangle</option><option value="square">Square</option><option value="sawtooth">Sawtooth</option></select></div>
+            <div class="field"><label for="bassVoice">Bass waveform</label><select id="bassVoice"><option value="">Style default</option><option value="sine">Sine</option><option value="triangle">Triangle</option><option value="square">Square</option><option value="sawtooth">Sawtooth</option></select></div>
+            <button id="resetInstrumentVoices" class="tinyButton instrumentReset" type="button">Reset to style defaults</button>
+          </div>
+        </details>
         <button id="generate" class="generateButton" type="button"><span>GENERATE COMPOSITION</span></button>
+        <div class="settingsFiles" id="settingsFiles" role="group" aria-label="Settings files" aria-describedby="settingsFileNote" hidden>
+          <div class="settingsFileActions">
+            <button id="saveSettings" class="tinyButton" type="button">Save settings</button>
+            <button id="loadSettings" class="tinyButton" type="button">Load settings</button>
+          </div>
+          <input id="settingsFile" type="file" accept=".json,application/json" hidden>
+          <p class="settingsFileNote" id="settingsFileNote">Use a local JSON file. Settings files never include your source text or score.</p>
+          <p class="settingsFileStatus" id="settingsFileStatus" role="status" aria-atomic="true"></p>
+        </div>
       </section>
       <section class="panel right" aria-label="Composition playback, visualization, and export">
         <div class="panelHeading"><div class="headingLabel"><span class="panelNum">03</span> COMPOSITION OUTPUT</div><span class="liveTag" id="outputStatus">READY</span></div>
@@ -88,17 +147,59 @@ for (let i = 0; i < 12; i++) {
         <div class="legend" id="rawLegend" hidden><span><i class="dotMelody"></i> RAW SOURCE NOTES</span></div>
         <div class="transport"><button id="play" class="playButton" type="button" aria-label="Play composition"><span id="playIcon">▶</span></button>
           <button id="stop" class="stopButton" type="button" aria-label="Stop playback">■</button>
-          <div class="transportText"><strong id="transportStatus" role="status" aria-live="polite">Ready to play</strong><span id="playingTime">00:00 / 00:00</span></div>
+          <div class="transportText"><strong id="transportStatus" tabindex="-1" role="status" aria-live="polite">Ready to play</strong><span id="playingTime">00:00 / 00:00</span></div>
           <div class="miniLevel" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
         <div class="rawCompare"><button id="rawPreview" type="button" aria-pressed="false"><span id="rawIcon" aria-hidden="true">▶</span> HEAR RAW INPUT</button><span>Compare the original source notes without changing your musical filtering.</span></div>
+        <details class="sourceTrace">
+          <summary>Source note</summary>
+          <button id="showSourceNote" class="tinyButton" type="button">Show source note</button>
+          <p id="sourceTraceResult" role="status" aria-atomic="true"><span id="sourceTraceMessage"></span><bdi id="sourceTraceGlyph"></bdi></p>
+        </details>
         <div class="volumeRow"><label for="volume">VOLUME</label><input id="volume" type="range" min="0" max="100" step="1" value="20" aria-label="Volume"><label class="volumeValue"><input id="volumeNumber" type="number" min="0" max="100" step="1" value="20" aria-label="Volume percent"><span>%</span></label></div>
         <div class="progress" id="progress"><div id="progressBar"></div></div>
-        <div class="panelHeading trackHeading"><div class="headingLabel"><span class="panelNum">04</span> ARRANGEMENT TRACKS</div><span class="helper">PLAYBACK MIX</span></div>
+        <div class="panelHeading trackHeading"><div class="headingLabel"><span class="panelNum">04</span> ARRANGEMENT TRACKS</div><button id="mixToggle" class="mixToggle" type="button" aria-expanded="false" aria-controls="mixNote melodyMix chordsMix bassMix drumsMix" hidden>Track mix</button></div>
+        <p class="mixNote" id="mixNote" hidden>Levels, mute and solo apply to playback and WAV only. Track switches also apply to MIDI and Score. Changing the mix stops composition playback.</p>
         <div class="trackList">
-          <label class="track"><span class="trackColor melodyColor"></span><span class="trackName">Melody <small>Source-derived notes</small></span><span class="trackCount" id="melodyCount">0</span><input type="checkbox" id="melodyEnabled" checked><span class="switch"></span></label>
-          <label class="track"><span class="trackColor chordsColor"></span><span class="trackName">Harmony <small>Melody-aware chords</small></span><span class="trackCount" id="chordsCount">0</span><input type="checkbox" id="chordsEnabled" checked><span class="switch"></span></label>
-          <label class="track"><span class="trackColor bassColor"></span><span class="trackName">Bass <small>Root movement</small></span><span class="trackCount" id="bassCount">0</span><input type="checkbox" id="bassEnabled" checked><span class="switch"></span></label>
-          <label class="track"><span class="trackColor drumsColor"></span><span class="trackName">Percussion <small>Rhythmic structure</small></span><span class="trackCount" id="drumsCount">0</span><input type="checkbox" id="drumsEnabled" checked><span class="switch"></span></label>
+          <div class="trackGroup">
+            <label class="track"><span class="trackColor melodyColor"></span><span class="trackName">Melody <small>Source-derived notes</small></span><span class="trackCount" id="melodyCount">0</span><input type="checkbox" id="melodyEnabled" checked><span class="switch"></span></label>
+            <div id="melodyMix" class="trackMixControls" role="group" aria-label="Melody audio mix" hidden>
+              <label class="trackMixLevel"><span>Level</span><input id="melodyMixLevel" type="range" min="0" max="100" step="1" value="100" aria-label="Melody level"><span id="melodyMixPercent" aria-hidden="true">100%</span></label>
+              <div class="trackMixChecks">
+                <label><input id="melodyMixMute" type="checkbox" aria-label="Mute melody"> Mute</label>
+                <label><input id="melodyMixSolo" type="checkbox" aria-label="Solo melody"> Solo</label>
+              </div>
+            </div>
+          </div>
+          <div class="trackGroup">
+            <label class="track"><span class="trackColor chordsColor"></span><span class="trackName">Harmony <small>Melody-aware chords</small></span><span class="trackCount" id="chordsCount">0</span><input type="checkbox" id="chordsEnabled" checked><span class="switch"></span></label>
+            <div id="chordsMix" class="trackMixControls" role="group" aria-label="Harmony audio mix" hidden>
+              <label class="trackMixLevel"><span>Level</span><input id="chordsMixLevel" type="range" min="0" max="100" step="1" value="100" aria-label="Harmony level"><span id="chordsMixPercent" aria-hidden="true">100%</span></label>
+              <div class="trackMixChecks">
+                <label><input id="chordsMixMute" type="checkbox" aria-label="Mute harmony"> Mute</label>
+                <label><input id="chordsMixSolo" type="checkbox" aria-label="Solo harmony"> Solo</label>
+              </div>
+            </div>
+          </div>
+          <div class="trackGroup">
+            <label class="track"><span class="trackColor bassColor"></span><span class="trackName">Bass <small>Root movement</small></span><span class="trackCount" id="bassCount">0</span><input type="checkbox" id="bassEnabled" checked><span class="switch"></span></label>
+            <div id="bassMix" class="trackMixControls" role="group" aria-label="Bass audio mix" hidden>
+              <label class="trackMixLevel"><span>Level</span><input id="bassMixLevel" type="range" min="0" max="100" step="1" value="100" aria-label="Bass level"><span id="bassMixPercent" aria-hidden="true">100%</span></label>
+              <div class="trackMixChecks">
+                <label><input id="bassMixMute" type="checkbox" aria-label="Mute bass"> Mute</label>
+                <label><input id="bassMixSolo" type="checkbox" aria-label="Solo bass"> Solo</label>
+              </div>
+            </div>
+          </div>
+          <div class="trackGroup">
+            <label class="track"><span class="trackColor drumsColor"></span><span class="trackName">Percussion <small>Rhythmic structure</small></span><span class="trackCount" id="drumsCount">0</span><input type="checkbox" id="drumsEnabled" checked><span class="switch"></span></label>
+            <div id="drumsMix" class="trackMixControls" role="group" aria-label="Percussion audio mix" hidden>
+              <label class="trackMixLevel"><span>Level</span><input id="drumsMixLevel" type="range" min="0" max="100" step="1" value="100" aria-label="Percussion level"><span id="drumsMixPercent" aria-hidden="true">100%</span></label>
+              <div class="trackMixChecks">
+                <label><input id="drumsMixMute" type="checkbox" aria-label="Mute percussion"> Mute</label>
+                <label><input id="drumsMixSolo" type="checkbox" aria-label="Solo percussion"> Solo</label>
+              </div>
+            </div>
+          </div>
         </div>
         <div class="panelHeading exportHeading"><div class="headingLabel"><span class="panelNum">05</span> EXPORT COMPOSITION</div><span class="helper">YOUR FILES</span></div>
         <div class="exportButtons"><button id="midiExport" type="button">MIDI <span>.mid</span></button><button id="wavExport" type="button">AUDIO <span>.wav</span></button><button id="jsonExport" type="button">SCORE <span>.json</span></button></div>
@@ -199,7 +300,7 @@ for (let i = 0; i < 12; i++) {
   /** Identify repeated source words and keep code-point offsets (not UTF-16 offsets).
    * The original raw character encoding is NOT changed: motifs affect only the
    * tonal target, which the filtering slider blends in continuously. */
-  function detectRepeatedTokens(text) {
+  function detectRepeatedTokens(text, wanted = null) {
     const chars = Array.from(String(text));
     const tokens = [], counts = new Map(), locations = new Map();
     // Keep combining marks attached to their original code-point positions.
@@ -215,17 +316,24 @@ for (let i = 0; i < 12; i++) {
       const canonical = content.normalize('NFC');
       const canonicalLength = Array.from(canonical).length;
       if (canonicalLength < 3 || canonicalLength > 64) continue;
-      tokens.push({start, end:i, content, canonical});
+      // Generation needs positions only for sounding samples. Keep global counts
+      // even when no position in this token can appear in the score.
+      let needed = wanted === null;
+      for (let j=start; !needed && j<i; j++) needed = wanted.has(j);
+      if (needed) tokens.push({start, end:i, content, canonical});
       counts.set(canonical, (counts.get(canonical) || 0) + 1);
     }
-    let repeatedTokenOccurrences = 0;
+    let uniqueMotifs=0, repeatedTokenOccurrences=0;
+    for (const n of counts.values()) {
+      if (n>1) { uniqueMotifs++; repeatedTokenOccurrences+=n; }
+    }
     for (const token of tokens) {
       const repeatCount = counts.get(token.canonical);
       if (repeatCount < 2) continue;
-      repeatedTokenOccurrences++;
       const motifId = hashText(token.canonical).toString(16).padStart(8, '0');
       const original = Array.from(token.content);
       for (let pos=0; pos<original.length; pos++) {
+        if (wanted !== null && !wanted.has(token.start+pos)) continue;
         // Combining characters retain their original source offset, but share
         // a contour step with the preceding composed character.
         const canonicalPosition = Array.from(original.slice(0,pos+1).join('').normalize('NFC')).length-1;
@@ -233,7 +341,7 @@ for (let i = 0; i < 12; i++) {
           position:pos, canonicalPosition, repeatCount});
       }
     }
-    return {locations, uniqueMotifs:Array.from(counts.values()).filter(n=>n>1).length,
+    return {locations, uniqueMotifs,
       occurrences:repeatedTokenOccurrences};
   }
 
@@ -324,17 +432,22 @@ for (let i = 0; i < 12; i++) {
     const source = String(text ?? '');
     const styleName = Object.hasOwn(STYLES,opts.style) ? opts.style : 'ambient';
     const style = STYLES[styleName];
+    const instruments={melody:style.melody,chords:style.accompaniment,bass:'triangle'};
+    for (const track of Object.keys(instruments)) {
+      const voice=opts.instruments?.[track];
+      if (['sine','triangle','square','sawtooth'].includes(voice)) instruments[track]=voice;
+    }
     const filter = clamp(Number.isFinite(+opts.filter) ? +opts.filter : 65,0,100) / 100;
     const complexity = clamp(Number.isFinite(+opts.complexity) ? +opts.complexity : 50,0,100) / 100;
     const bpm = Math.round(clamp(+opts.bpm || style.bpm,50,200));
     const bars = [4,8,16].includes(+opts.bars) ? +opts.bars : 8;
     const beats = bars*4;
     const hash = hashText(source);
-    const motifs = detectRepeatedTokens(source);
     const tonic = opts.key === 'auto' || opts.key == null ? hash % 12 : clamp(Math.round(+opts.key || 0),0,11);
     const scale = style.scale;
     const maxUnits = Math.min(160, Math.max(48, beats*4));
     const units = getSourceUnits(source, maxUnits);
+    const motifs = detectRepeatedTokens(source, new Set(units.map(u=>u.index)));
     const count = units.length;
     const step = count ? beats / count : 1;
     const raw = [], melody = [], chords = [], bass = [], drums = [];
@@ -438,7 +551,7 @@ for (let i = 0; i < 12; i++) {
       raw,tracks,allNotes,stats:{inputCharacters:Array.from(source).length,usedCharacters:count,
       soundingCharacters:nonWhitespace,structureCharacters:structureCount,noteCount:allNotes.length,
       uniqueMotifs:motifs.uniqueMotifs,motifOccurrences:motifs.occurrences,motifCharacters,
-      durationSeconds:round(beats*60/bpm,2)}, instruments:{melody:style.melody,chords:style.accompaniment,bass:'triangle'}
+      durationSeconds:round(beats*60/bpm,2)}, instruments
     };
   }
   return {generate,STYLES,NOTE_NAMES,hashText,inScale,getSourceUnits,detectRepeatedTokens,chooseChordDegree,voiceLeadChord};
@@ -448,12 +561,14 @@ for (let i = 0; i < 12; i++) {
   <script id="glyphbeat-midi">
 /* Dependency-free Standard MIDI File Type 1 writer. */
 (function (root, factory) {
-  const api = factory();
+  const api = factory(root.TextMusicEngine?.STYLES);
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.TextMusicMidi = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (styles) {
   'use strict';
   const PPQ=480, MAX_TICK=0x0fffffff;
+  // Zero-based General MIDI approximations for explicitly changed Web Audio voices.
+  const voicePrograms=new Map([['sine',79],['triangle',11],['square',80],['sawtooth',81]]);
   function ascii(s) { return Array.from(s).map(ch=>ch.charCodeAt(0) & 255); }
   function u16(n) { return [(n>>>8)&255,n&255]; }
   function u32(n) { return [(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255]; }
@@ -540,10 +655,17 @@ for (let i = 0; i < 12; i++) {
     ],endTick);
     const settings=[['melody',0,score.style==='electronic'?81:score.style==='classical'?40:10],
       ['chords',1,score.style==='electronic'?88:48],['bass',2,33],['drums',9,null]];
+    const preset=styles && Object.hasOwn(styles,score.style)?styles[score.style]:null;
     const chunks=[head];
     for (const [kind,channel,program] of settings) {
       const events=[], notes=prepareNotes(score.tracks[kind]===undefined?[]:score.tracks[kind],beats,endTick);
-      if (program !== null) events.push({tick:0,order:-1,data:[0xc0|channel,program]});
+      if (program !== null) {
+        const defaultVoice=kind==='bass'?'triangle':kind==='chords'?preset?.accompaniment:preset?.melody;
+        const voice=score.instruments?.[kind];
+        // Preserve preset orchestration (and legacy scores without voices).
+        const selected=voice===defaultVoice?program:(voicePrograms.get(voice)??program);
+        events.push({tick:0,order:-1,data:[0xc0|channel,selected]});
+      }
       if (channelVolume!==null) events.push({tick:0,order:0,data:[0xb0|channel,7,channelVolume]});
       for (const n of notes) {
         events.push({tick:n.start,order:2,data:[0x90|channel,n.pitch,n.velocity]});
@@ -569,6 +691,17 @@ for (let i = 0; i < 12; i++) {
   const DEFAULT_VOLUME=.20;
   const host=()=>typeof window!=='undefined'?window:globalThis;
   const volumeValue=value=>Number.isFinite(Number(value))?Math.max(0,Math.min(1,Number(value))):DEFAULT_VOLUME;
+  // Resolve a composition mix without changing note velocities or the master gain.
+  const MIX_TRACKS=['melody','chords','bass','drums'];
+  function resolveTrackMix(enabled={},mixer={}) {
+    const eligible=name=>enabled?.[name]!==false && mixer?.[name]?.mute!==true;
+    const solo=MIX_TRACKS.some(name=>eligible(name) && mixer?.[name]?.solo===true);
+    return Object.fromEntries(MIX_TRACKS.map(name=>{
+      const settings=mixer?.[name], v=settings?.volume;
+      const gain=Number.isFinite(v)?Math.max(0,Math.min(1,v)):1;
+      return [name,eligible(name) && (!solo || settings?.solo===true)?gain:0];
+    }));
+  }
   function freq(midi) { return 440*Math.pow(2,(midi-69)/12); }
   function voicePan(n) {
     if (n.track==='bass' || n.track==='drums') return 0;
@@ -621,7 +754,7 @@ for (let i = 0; i < 12; i++) {
     const stereo=owned.add(ctx.createStereoPanner());stereo.pan.value=pan;
     output.connect(stereo);stereo.connect(destination);
   }
-  function addTone(graph,n,time,tempo,voice) {
+  function addTone(graph,n,time,tempo,voice,destination=graph.mix) {
     const {ctx}=graph, owned=voiceNodes(graph);
     // Scale the envelope to the score duration, including short notes at high tempos.
     const start=time+n.beat*60/tempo, duration=n.duration*60/tempo, end=start+duration;
@@ -641,7 +774,7 @@ for (let i = 0; i < 12; i++) {
       f.frequency.value=n.track==='bass'?650:1800;f.Q.value=.6;
       g.connect(f);output=f;
     }
-    o.connect(g);connectVoice(ctx,output,graph.mix,n,owned);owned.finish(o);
+    o.connect(g);connectVoice(ctx,output,destination,n,owned);owned.finish(o);
     o.start(start);o.stop(end+.02);
   }
   function noiseBuffer(ctx,n,duration) {
@@ -655,7 +788,7 @@ for (let i = 0; i < 12; i++) {
     }
     return buffer;
   }
-  function addDrum(graph,n,time,tempo) {
+  function addDrum(graph,n,time,tempo,destination=graph.mix) {
     const {ctx}=graph, owned=voiceNodes(graph), start=time+n.beat*60/tempo;
     const kick=n.kind==='kick', snare=n.kind==='snare';
     // Keep the natural percussion decay, but never extend it past the score note.
@@ -676,17 +809,23 @@ for (let i = 0; i < 12; i++) {
     gain.gain.setValueAtTime(0,start);
     gain.gain.linearRampToValueAtTime(peak,start+Math.min(.002,duration*.2));
     gain.gain.exponentialRampToValueAtTime(.0001,start+duration);
-    connectVoice(ctx,gain,graph.mix,n,owned);owned.finish(source);
+    connectVoice(ctx,gain,destination,n,owned);owned.finish(source);
     source.start(start);source.stop(start+duration+.01);
   }
-  function schedule(ctx,score,offset=0,enabled={},volume=DEFAULT_VOLUME) {
+  function schedule(ctx,score,offset,gains,volume) {
     const graph=createGraph(ctx,volume);
     try {
       for (const [name,notes] of Object.entries(score.tracks)) {
-        if (enabled[name]===false) continue;
+        const gain=gains[name];
+        if (typeof gain!=='number' || gain===0 || !notes.length) continue;
+        let destination=graph.mix;
+        if (gain!==1) {
+          destination=graph.add(ctx.createGain());destination.gain.value=gain;
+          destination.connect(graph.mix);
+        }
         for (const n of notes) {
-          if (name==='drums') addDrum(graph,n,offset,score.bpm);
-          else addTone(graph,n,offset,score.bpm,score.instruments?.[name] || 'sine');
+          if (name==='drums') addDrum(graph,n,offset,score.bpm,destination);
+          else addTone(graph,n,offset,score.bpm,score.instruments?.[name] || 'sine',destination);
         }
       }
       return graph;
@@ -710,9 +849,9 @@ for (let i = 0; i < 12; i++) {
       }
       return this.volume;
     }
-    async play(score,enabled={},volume=this.volume) {
+    async play(score,enabled={},volume=this.volume,mixer={}) {
       this.stop();
-      const generation=this.generation;
+      const generation=this.generation, gains=resolveTrackMix(enabled,mixer);
       this.setVolume(volume);
       const Context=host().AudioContext || host().webkitAudioContext;
       if (!Context) throw new Error('Your browser does not support Web Audio.');
@@ -725,7 +864,7 @@ for (let i = 0; i < 12; i++) {
       // an interruption or a context closure during startup).
       if (context.state!=='running') throw new Error('Audio context is not running. Try playing again.');
       const t=context.currentTime+.08;
-      const graph=schedule(context,score,t,enabled,this.volume);
+      const graph=schedule(context,score,t,gains,this.volume);
       this.graph=graph;this.sources=Array.from(graph.sources);
       this.startedAt=t;this.duration=score.beats*60/score.bpm;this.playing=true;
       // Wall-clock timers can fire while the audio clock is suspended (for
@@ -757,19 +896,20 @@ for (let i = 0; i < 12; i++) {
       this.graph=null;this.sources=[];this.playing=false;this.startedAt=0;this.duration=0;
     }
   }
-  async function renderWav(score,enabled={},sampleRate=44100,volume=DEFAULT_VOLUME) {
+  async function renderWav(score,enabled={},sampleRate=44100,volume=DEFAULT_VOLUME,mixer={}) {
     const duration=score.beats*60/score.bpm+1;
     if (!Number.isFinite(duration) || duration<=1 || duration>100) throw new Error('Composition exceeds the offline render duration limit.');
-    if (!Number.isFinite(sampleRate) || sampleRate<8000 || sampleRate>96000) throw new Error('Choose a WAV sample rate between 8000 and 96000 Hz.');
+    if (!Number.isInteger(sampleRate) || sampleRate<8000 || sampleRate>96000) throw new Error('Choose a whole-number WAV sample rate between 8000 and 96000 Hz.');
     const Offline=host().OfflineAudioContext || host().webkitOfflineAudioContext;
     if (!Offline) throw new Error('Offline WAV rendering is unavailable in this browser.');
     const ctx=new Offline(2,Math.ceil(duration*sampleRate),sampleRate);
-    const graph=schedule(ctx,score,.05,enabled,volume);
+    const graph=schedule(ctx,score,.05,resolveTrackMix(enabled,mixer),volume);
     try {return encodeWav(await ctx.startRendering());}
     finally {graph.dispose();}
   }
   function encodeWav(buf) {
     const length=buf.length, channels=buf.numberOfChannels, sampleRate=buf.sampleRate;
+    if (!Number.isInteger(sampleRate) || sampleRate<=0 || sampleRate*channels*2>0xffffffff) throw new Error('WAV sample rate must be a positive whole number that fits the PCM header.');
     const bytes=new ArrayBuffer(44+length*channels*2), view=new DataView(bytes);
     function stringAt(at,str) {for (let i=0;i<str.length;i++) view.setUint8(at+i,str.charCodeAt(i));}
     stringAt(0,'RIFF');view.setUint32(4,36+length*channels*2,true);
@@ -786,7 +926,7 @@ for (let i = 0; i < 12; i++) {
     }
     return new Blob([bytes],{type:'audio/wav'});
   }
-  return {Player,renderWav,encodeWav,voicePan,DEFAULT_VOLUME};
+  return {Player,renderWav,encodeWav,voicePan,DEFAULT_VOLUME,resolveTrackMix};
 });
 
 </script>
@@ -821,7 +961,70 @@ for (let i = 0; i < 12; i++) {
       volume:Math.max(0,Math.min(1,Number.isFinite(volume)?volume:.20)),
       enabledTracks,instruments,tracks};
   }
-  return {snapshot};
+  const SETTINGS_MAX_BYTES=4096;
+  const settingsVersion={format:'glyphbeat.settings',version:1};
+  const settingsKeys=['style','key','bpm','bars','filter','complexity','master','voices','tracks'];
+  const voiceNames=names.slice(0,3);
+  function settingsError() { return new TypeError('Invalid Glyphbeat settings.'); }
+  function settingsRecord(value,keys) {
+    if (!value || typeof value!=='object' || Array.isArray(value) ||
+        Object.keys(value).length!==keys.length || !keys.every(key=>Object.hasOwn(value,key))) throw settingsError();
+  }
+  function settingsInteger(value,min,max) {
+    if (!Number.isInteger(value) || value<min || value>max) throw settingsError();
+    return value===0?0:value;
+  }
+  function settingsState(state) {
+    settingsRecord(state,settingsKeys);
+    if (!['ambient','classical','jazz','electronic','minimal'].includes(state.style) ||
+        ![4,8,16].includes(state.bars)) throw settingsError();
+    settingsRecord(state.voices,voiceNames);
+    settingsRecord(state.tracks,names);
+    const voices=Object.fromEntries(voiceNames.map(name=>{
+      const voice=state.voices[name];
+      if (!['','sine','triangle','square','sawtooth'].includes(voice)) throw settingsError();
+      return [name,voice];
+    }));
+    const tracks=Object.fromEntries(names.map(name=>{
+      const track=state.tracks[name];
+      settingsRecord(track,['enabled','level','mute','solo']);
+      if (typeof track.enabled!=='boolean' || typeof track.mute!=='boolean' ||
+          typeof track.solo!=='boolean') throw settingsError();
+      return [name,{enabled:track.enabled,level:settingsInteger(track.level,0,100),mute:track.mute,solo:track.solo}];
+    }));
+    return {style:state.style,key:state.key==='auto'?'auto':settingsInteger(state.key,0,11),
+      bpm:settingsInteger(state.bpm,50,200),bars:state.bars,filter:settingsInteger(state.filter,0,100),
+      complexity:settingsInteger(state.complexity,0,100),master:settingsInteger(state.master,0,100),
+      voices,tracks};
+  }
+  function encodeSettings(state) {
+    return JSON.stringify({...settingsVersion,...settingsState(state)},null,2);
+  }
+  function decodeSettings(text) {
+    if (typeof text!=='string' || text.length>SETTINGS_MAX_BYTES ||
+        new TextEncoder().encode(text).length>SETTINGS_MAX_BYTES) throw settingsError();
+    const parsed=JSON.parse(text);
+    // JSON.parse accepts duplicate names. Scan validated tokens before any values
+    // can be used, comparing their decoded names in each object separately.
+    const stack=[];
+    const tokens=/"(?:[^"\\]|\\[\s\S])*"|\{|\}|\[|\]/g;
+    for (const match of text.matchAll(tokens)) {
+      const token=match[0];
+      if (token==='{') stack.push(new Set());
+      else if (token==='[') stack.push(null);
+      else if (token==='}' || token===']') stack.pop();
+      else if (/^\s*:/.test(text.slice(match.index+token.length))) {
+        const keys=stack.at(-1), key=JSON.parse(token);
+        if (!keys || keys.has(key)) throw settingsError();
+        keys.add(key);
+      }
+    }
+    settingsRecord(parsed,['format','version',...settingsKeys]);
+    const {format,version,...state}=parsed;
+    if (format!==settingsVersion.format || version!==settingsVersion.version) throw settingsError();
+    return settingsState(state);
+  }
+  return {snapshot,SETTINGS_MAX_BYTES,encodeSettings,decodeSettings};
 });
 
 </script>
@@ -837,6 +1040,8 @@ for (let i = 0; i < 12; i++) {
   const player=new audio.Player();
   let score=null, rendering=false, rafId=null, updateTimer=null;
   let dirty=false, playRequest=0, starting=false, playbackMode=null, lastSource='', lastOptions='';
+  let settingsLoadRequest=0;
+  const voiceTracks=['melody','chords','bass'];
   let exampleIndex=0;
   const examples=[
     `function fibonacci(n) {\n  if (n <= 1) return n;\n  return fibonacci(n - 1) + fibonacci(n - 2);\n}\n\nfor (let i = 0; i < 12; i++) {\n  console.log(fibonacci(i));\n}`,
@@ -848,20 +1053,56 @@ for (let i = 0; i < 12; i++) {
 
   function options() {
     return {filter:Number($('filter').value),complexity:Number($('complexity').value),
-      style:$('style').value,key:$('key').value,bpm:Number($('bpm').value),bars:Number($('bars').value)};
+      style:$('style').value,key:$('key').value,bpm:Number($('bpm').value),bars:Number($('bars').value),
+      instruments:Object.fromEntries(voiceTracks.map(track=>[track,$(track+'Voice').value]))};
   }
+  const MIX_NAMES=['melody','chords','bass','drums'];
   function tracksEnabled() {
-    return Object.fromEntries(['melody','chords','bass','drums'].map(t=>[t,$(t+'Enabled').checked]));
+    return Object.fromEntries(MIX_NAMES.map(t=>[t,$(t+'Enabled').checked]));
+  }
+  function trackMixer() {
+    return Object.fromEntries(MIX_NAMES.map(name=>[name,{
+      volume:Number($(name+'MixLevel').value)/100,
+      mute:$(name+'MixMute').checked,
+      solo:$(name+'MixSolo').checked
+    }]));
+  }
+  function updateTrackLevel(name) {
+    const slider=$(name+'MixLevel'), percent=Number(slider.value);
+    slider.style.setProperty('--fill',percent+'%');
+    slider.setAttribute('aria-valuetext',percent+' percent');
+    $(name+'MixPercent').textContent=percent+'%';
+  }
+  function updateTrackMixer() {
+    const adjusted=Object.values(trackMixer()).some(track=>track.volume!==1 || track.mute || track.solo);
+    $('mixToggle').textContent=adjusted?'Track mix (adjusted)':'Track mix';
+    if (playbackMode==='composition') halt(); else syncMixAvailability();
+  }
+  function arrangementChanged() {
+    syncMixAvailability();
+    if (playbackMode==='raw') return; // Raw listening ignores the composition mix.
+    if (player.playing||starting) halt(); else draw();
+  }
+  function setTrackMixerOpen(open) {
+    const toggle=$('mixToggle'), focused=document.activeElement;
+    toggle.setAttribute('aria-expanded',String(open));
+    // Don't hide the focused control if the activation left focus in a mixer row.
+    if (!open && focused && MIX_NAMES.some(name=>$(name+'Mix').contains(focused))) toggle.focus();
+    $('mixNote').hidden=!open;
+    for (const name of MIX_NAMES) $(name+'Mix').hidden=!open;
   }
   // A checked track can still be empty (e.g. backing at zero filtering).
   function hasPlayableMix(full=score) {
-    return !!full && Object.entries(tracksEnabled()).some(([name,enabled])=>enabled && full.tracks[name].length>0);
+    const gains=audio.resolveTrackMix(tracksEnabled(),trackMixer());
+    return !!full && MIX_NAMES.some(name=>gains[name]>0 && full.tracks[name].length>0);
   }
   function syncMixAvailability() {
     const playable=hasPlayableMix();
     $('play').disabled=!playable;
     if (!playbackMode && score) $('transportStatus').textContent=!score.raw.length?'Enter some text to compose':
-      playable?'Ready to play':'Enable a track with notes to play the composition';
+      playable?'Ready to play':
+      MIX_NAMES.some(name=>$(name+'Enabled').checked && score.tracks[name].length>0)?
+        'No audible tracks. Check mutes, solos and levels.':'Enable a track with notes to play the composition';
   }
   function volume() { return Math.max(0,Math.min(100,Number($('volume').value)||0))/100; }
   function updateVolume(value) {
@@ -910,6 +1151,7 @@ for (let i = 0; i < 12; i++) {
     }
   }
   function halt() {
+    setSourceTrace('');
     playRequest++;starting=false;
     player.stop(); $('transportStatus').textContent='Ready to play';
     $('outputStatus').textContent='READY'; $('playhead').style.opacity='0';
@@ -1065,7 +1307,7 @@ for (let i = 0; i < 12; i++) {
     playbackMode=mode;syncTransportButtons();
     starting=true;$('transportStatus').textContent=raw?'Preparing raw input…':'Starting audio…';
     try {
-      const started=await player.play(preview,raw?{melody:true}:tracksEnabled(),volume());
+      const started=await player.play(preview,raw?{melody:true}:tracksEnabled(),volume(),raw?undefined:trackMixer());
       if (request!==playRequest) return;
       if (!started) throw new Error('Audio did not start. Try playing again.');
       $('transportStatus').textContent=raw?'Playing raw source':'Playing composition';
@@ -1076,12 +1318,108 @@ for (let i = 0; i < 12; i++) {
     } catch (e) { if(request===playRequest){setMessage('Audio playback failed: '+e.message,true);halt();} }
     finally { if(request===playRequest)starting=false; }
   }
+  function setSourceTrace(message,glyph='') {
+    $('sourceTraceMessage').textContent=message;
+    $('sourceTraceGlyph').textContent=glyph;
+  }
+  function showSourceNote() {
+    const editor=$('sourceText'), text=editor.value;
+    if (dirty || (score && (lastSource!==text || lastOptions!==JSON.stringify(options())))) {
+      setSourceTrace('The score is out of date. Start a fresh preview.');return;
+    }
+    if (starting) {
+      setSourceTrace('Preview is starting. Try again when it begins playing.');return;
+    }
+    const context=player.context, raw=playbackMode==='raw';
+    if (!score || !player.playing || !playbackMode || context?.state!=='running') {
+      setSourceTrace('Start a preview to find a source note.');return;
+    }
+    if (!raw && !audio.resolveTrackMix(tracksEnabled(),trackMixer()).melody) {
+      setSourceTrace('Melody is off in this mix. Backing notes have no single source character.');return;
+    }
+    // Match the source scheduler's clock and note bounds, not the painted playhead.
+    const now=context.currentTime, start=player.startedAt;
+    let match=null;
+    for (const n of raw?score.raw:score.tracks.melody) {
+      const onset=start+n.beat*60/score.bpm;
+      if (now>=onset && now<onset+n.duration*60/score.bpm &&
+        (!match || n.beat>match.beat || (n.beat===match.beat && n.sourceIndex<match.sourceIndex))) match=n;
+    }
+    if (!match) {setSourceTrace('No active source note at this point.');return;}
+    if (typeof Intl.Segmenter!=='function') {
+      setSourceTrace('This browser cannot select whole source characters.');return;
+    }
+    // Engine sourceIndex counts code points. Textarea selection takes UTF-16 units.
+    let offset=0;
+    for (let i=0;i<match.sourceIndex && offset<text.length;i++) offset+=text.codePointAt(offset)>0xffff?2:1;
+    const grapheme=new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(text).containing(offset);
+    if (!grapheme || !text.startsWith(match.source,offset)) {
+      setSourceTrace('The source note no longer matches the editor.');return;
+    }
+    const from=grapheme.index,to=from+grapheme.segment.length;
+    editor.setSelectionRange(from,to);
+    let line=1,j=-1;
+    while ((j=text.indexOf('\n',j+1))!==-1 && j<from) line++;
+    // Show a short, bidi-isolated excerpt without moving focus or inserting markup.
+    const sample=to-from>40?'':grapheme.segment.replace(/\p{Bidi_Control}/gu,'');
+    const label=/[\p{L}\p{N}\p{P}\p{S}]/u.test(sample)?sample:to-from>40?'Long character cluster':'Non-printing character';
+    setSourceTrace('Line '+line+' in the editor: ',label);
+  }
   function download(bytes,type,extension) {
     const blob=bytes instanceof Blob?bytes:new Blob([bytes],{type});
     const u=URL.createObjectURL(blob);
     const a=document.createElement('a');a.href=u;a.download='glyphbeat.'+extension;
     document.body.appendChild(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(u),1000);
+  }
+  function settingsStatus(text) { $('settingsFileStatus').textContent=text; }
+  function saveSettings() {
+    const {style,key,bpm,bars,filter,complexity,instruments:voices}=options();
+    const tracks=Object.fromEntries(MIX_NAMES.map(name=>[name,{
+      enabled:$(name+'Enabled').checked,level:Number($(name+'MixLevel').value),
+      mute:$(name+'MixMute').checked,solo:$(name+'MixSolo').checked
+    }]));
+    try {
+      const effectiveBpm=Math.round(Math.min(200,Math.max(50,bpm||engine.STYLES[style]?.bpm)));
+      const json=scoreExport.encodeSettings({style,key:key==='auto'?'auto':Number(key),
+        bpm:effectiveBpm,bars,filter,complexity,master:Math.round(volume()*100),voices,tracks});
+      download(json,'application/json','settings.json');
+      settingsStatus('Settings download started.');
+    } catch { settingsStatus('Could not save these settings.'); }
+  }
+  async function loadSettingsFile() {
+    const request=++settingsLoadRequest, picker=$('settingsFile'), file=picker.files?.[0];
+    picker.value='';
+    if (!file) return;
+    if (file.size<1 || file.size>scoreExport.SETTINGS_MAX_BYTES) {
+      settingsStatus('Choose a nonempty Glyphbeat settings JSON file (4 KiB or less).');
+      return;
+    }
+    let state;
+    try {
+      const bytes=await file.arrayBuffer();
+      if (request!==settingsLoadRequest) return;
+      if (bytes.byteLength>scoreExport.SETTINGS_MAX_BYTES) throw new Error('Settings file is too large.');
+      const json=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+      state=scoreExport.decodeSettings(json);
+    } catch {
+      if (request===settingsLoadRequest) settingsStatus('Could not load a valid Glyphbeat settings file. Nothing changed.');
+      return;
+    }
+    for (const name of ['style','key','bpm','bars','filter','complexity']) $(name).value=String(state[name]);
+    sliderUpdated('filter');sliderUpdated('complexity');
+    for (const name of voiceTracks) $(name+'Voice').value=state.voices[name];
+    for (const name of MIX_NAMES) {
+      const track=state.tracks[name];
+      $(name+'Enabled').checked=track.enabled;
+      $(name+'MixLevel').value=String(track.level);
+      $(name+'MixMute').checked=track.mute;
+      $(name+'MixSolo').checked=track.solo;
+      updateTrackLevel(name);
+    }
+    regenerate(); // Halt the old score first; never start playback while loading.
+    updateVolume(state.master);updateTrackMixer();
+    settingsStatus('Settings loaded. Your source text was unchanged.');
   }
   function exportMidi() {
     if (!freshScore()) return;
@@ -1095,10 +1433,11 @@ for (let i = 0; i < 12; i++) {
   async function exportWav() {
     if (rendering || !freshScore()) return;
     const copy=scoreExport.snapshot(score,tracksEnabled(),volume());
+    const mix=trackMixer();
     rendering=true;$('wavExport').disabled=true;$('wavExport').textContent='RENDERING…';
     setMessage('Rendering the composition to 16-bit stereo WAV. Please keep this tab open.');
     try {
-      const blob=await audio.renderWav(copy,copy.enabledTracks,44100,copy.volume);
+      const blob=await audio.renderWav(copy,copy.enabledTracks,44100,copy.volume,mix);
       download(blob,'audio/wav','wav');
       setMessage('WAV file exported successfully ('+(blob.size/1024/1024).toFixed(1)+' MB).');
     } catch(e) {setMessage('WAV export failed: '+e.message,true);}
@@ -1118,25 +1457,55 @@ for (let i = 0; i < 12; i++) {
     $('volumeNumber').addEventListener('input',e=>updateVolume(e.target.value));
     for (const name of ['filter','complexity']) { sliderUpdated(name);$(name).addEventListener('input',()=>{sliderUpdated(name);queueRegenerate();}); }
     $('sourceText').addEventListener('input',()=>{updateSourceInfo();queueRegenerate();});
+    for (const track of voiceTracks) $(track+'Voice').addEventListener('change',regenerate);
+    $('resetInstrumentVoices').addEventListener('click',()=>{
+      if (!voiceTracks.some(track=>$(track+'Voice').value)) return;
+      for (const track of voiceTracks) $(track+'Voice').value='';
+      regenerate();
+    });
     $('sampleButton').addEventListener('click',()=>{exampleIndex=(exampleIndex+1)%examples.length;$('sourceText').value=examples[exampleIndex];regenerate();});
     $('clearButton').addEventListener('click',()=>{$('sourceText').value='';regenerate();$('sourceText').focus();});
     $('style').addEventListener('change',()=>{$('bpm').value=engine.STYLES[$('style').value].bpm;regenerate();});
     for (const name of ['key','bpm','bars']) $(name).addEventListener('change',regenerate);
-    for (const name of ['melody','chords','bass','drums']) {
-      $(name+'Enabled').addEventListener('change',()=>{
-        syncMixAvailability();
-        if (playbackMode==='raw') return; // Raw listening ignores the composition mix.
-        if (player.playing||starting) halt(); else draw();
-      });
+    const mixerButton=$('mixToggle');
+    let mixOpen=false;
+    mixerButton.hidden=false;
+    setTrackMixerOpen(mixOpen);
+    mixerButton.addEventListener('click',()=>{mixOpen=!mixOpen;setTrackMixerOpen(mixOpen);});
+    for (const name of MIX_NAMES) {
+      $(name+'Enabled').addEventListener('change',arrangementChanged);
+      const slider=$(name+'MixLevel'), mute=$(name+'MixMute'), solo=$(name+'MixSolo');
+      slider.value='100';mute.checked=false;solo.checked=false;updateTrackLevel(name);
+      slider.addEventListener('input',()=>{updateTrackLevel(name);updateTrackMixer();});
+      mute.addEventListener('change',updateTrackMixer);
+      solo.addEventListener('change',updateTrackMixer);
     }
     $('generate').addEventListener('click',regenerate);
+    // Move focus only. Never start sound just because someone navigated here.
+    $('goPlayback').addEventListener('click',()=>{
+      if (dirty) regenerate(); // Resolve a pending source edit before picking the focus target.
+      const target=playbackMode==='raw' && !$('rawPreview').disabled ? 'rawPreview' :
+        !$('play').disabled ? 'play' : !$('rawPreview').disabled ? 'rawPreview' : 'transportStatus';
+      $(target).focus();
+    });
     $('play').addEventListener('click',()=>play(false));$('stop').addEventListener('click',halt);
     $('rawPreview').addEventListener('click',()=>play(true));
+    $('showSourceNote').addEventListener('click',showSourceNote);
     $('midiExport').addEventListener('click',exportMidi);
     $('wavExport').addEventListener('click',exportWav);
     $('jsonExport').addEventListener('click',exportJson);
+    if (typeof scoreExport.encodeSettings==='function' && typeof scoreExport.decodeSettings==='function' &&
+        typeof TextDecoder==='function') {
+      $('settingsFiles').hidden=false;
+      $('saveSettings').addEventListener('click',saveSettings);
+      $('loadSettings').addEventListener('click',()=>{
+        ++settingsLoadRequest; // A new picker (even if cancelled) supersedes any pending read.
+        const picker=$('settingsFile');picker.value='';settingsStatus('');picker.click();
+      });
+      $('settingsFile').addEventListener('change',loadSettingsFile);
+    }
     $('sourceText').addEventListener('keydown',e=>{
-      if ((e.ctrlKey||e.metaKey) && e.key==='Enter') { e.preventDefault();regenerate(); }
+      if (!e.isComposing && !e.repeat && (e.ctrlKey||e.metaKey) && e.key==='Enter') { e.preventDefault();regenerate(); }
     });
     window.addEventListener('resize',draw);
     // Do not resume a preview unexpectedly after returning to a hidden tab.
