@@ -13,7 +13,7 @@ Open **index.html** offline, enter text, choose a style and adjust filtering. **
 - **Source note** → **Show source note** finds the source character for the current raw or melody note without moving focus or changing playback.
 - **Track mix** levels, mute, and solo affect composition playback and WAV only. Changing the mix stops composition playback. The arrangement switches also apply to MIDI and Score JSON.
 - **Advanced instruments** sets the Melody, Harmony, and Bass waveforms for playback and WAV. **Reset to style defaults** restores the current style’s voices.
-- **Save settings** and **Load settings** use a local JSON file for settings only, not your pasted text or score notes. Nothing saves automatically.
+- **Save settings** and **Load settings** use a local JSON file, including the variation seed but not your pasted text or score notes. Older settings files leave the current seed unchanged. Nothing saves automatically.
 - **Etched-Rune Music Note Icon:** Includes `icon.svg` and `manifest.webmanifest` for offline/PWA installation, plus an embedded vector favicon and runtime-rendered raster app icon. Release bundles also include `favicon.ico`, `icon-192.png`, and `icon-512.png`.
 
 No installation, account, uploads, or autosave. Exports omit source text and fingerprints, but the music still comes from your input and is not anonymized.

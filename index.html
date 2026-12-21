@@ -936,6 +936,9 @@ for (let i = 0; i < 12; i++) {
     connectVoice(ctx,gain,destination,n,owned);owned.finish(source);
     source.start(start);source.stop(start+duration+.01);
   }
+  function includesScheduledOnset(beat,startBeat,endBeat) {
+    return !(startBeat>0 && beat<startBeat-1e-6) && !(endBeat!==null && beat>=endBeat-1e-6);
+  }
   function schedule(ctx,score,offset,gains,volume,startBeat=0,endBeat=null) {
     const startSec=Math.max(0,startBeat)*60/score.bpm;
     const effectiveOffset=offset-startSec;
@@ -950,8 +953,7 @@ for (let i = 0; i < 12; i++) {
           destination.connect(graph.mix);
         }
         for (const n of notes) {
-          if (startBeat>0 && n.beat<startBeat-1e-6) continue;
-          if (endBeat!==null && n.beat>=endBeat-1e-6) continue;
+          if (!includesScheduledOnset(n.beat,startBeat,endBeat)) continue;
           if (name==='drums') addDrum(graph,n,effectiveOffset,score.bpm,destination);
           else addTone(graph,n,effectiveOffset,score.bpm,score.instruments?.[name] || 'sine',destination);
         }
@@ -962,7 +964,8 @@ for (let i = 0; i < 12; i++) {
   class Player {
     constructor() {
       this.context=null;this.sources=[];this.graph=null;this.playing=false;this.startedAt=0;
-      this.duration=0;this.onend=null;this.timeout=null;this.generation=0;this.volume=DEFAULT_VOLUME;
+      this.duration=0;this.activePass=null;this.onend=null;this.timeout=null;this.generation=0;this.volume=DEFAULT_VOLUME;
+      this.retiringGraphs=new Map();
     }
     setVolume(value) {
       this.volume=volumeValue(value);
@@ -1002,7 +1005,10 @@ for (let i = 0; i < 12; i++) {
         const prevGraph=this.graph;
         const graph=schedule(context,score,t,gains,this.volume,clampedBeat,validLoop?passEndBeat:null);
         this.graph=graph;this.sources=Array.from(graph.sources);
-        if (prevGraph) setTimeout(()=>{try{prevGraph.dispose();}catch{}},180);
+        if (prevGraph) this.retiringGraphs.set(prevGraph,setTimeout(()=>{
+          if (this.retiringGraphs.delete(prevGraph)) prevGraph.dispose();
+        },180));
+        this.activePass={startBeat:clampedBeat,endBeat:validLoop?passEndBeat:null};
         this.startedAt=t-startSec;this.duration=totalDur;this.playing=true;
         const endAt=t+passDur+(validLoop?0:.32);
         const checkCompletion=()=>{
@@ -1033,7 +1039,11 @@ for (let i = 0; i < 12; i++) {
       if (this.timeout!==null) clearTimeout(this.timeout);
       this.timeout=null;
       if (this.graph) this.graph.dispose();
-      this.graph=null;this.sources=[];this.playing=false;this.startedAt=0;this.duration=0;
+      for (const [graph,timer] of this.retiringGraphs) {
+        clearTimeout(timer);graph.dispose();
+      }
+      this.retiringGraphs.clear();
+      this.graph=null;this.sources=[];this.playing=false;this.startedAt=0;this.duration=0;this.activePass=null;
     }
   }
   async function renderWav(score,enabled={},sampleRate=44100,volume=DEFAULT_VOLUME,mixer={}) {
@@ -1066,7 +1076,7 @@ for (let i = 0; i < 12; i++) {
     }
     return new Blob([bytes],{type:'audio/wav'});
   }
-  return {Player,renderWav,encodeWav,voicePan,DEFAULT_VOLUME,resolveTrackMix};
+  return {Player,renderWav,encodeWav,voicePan,DEFAULT_VOLUME,resolveTrackMix,includesScheduledOnset};
 });
 
 </script>
@@ -1102,8 +1112,9 @@ for (let i = 0; i < 12; i++) {
       enabledTracks,instruments,tracks};
   }
   const SETTINGS_MAX_BYTES=4096;
-  const settingsVersion={format:'glyphbeat.settings',version:1};
-  const settingsKeys=['style','key','bpm','bars','filter','complexity','master','voices','tracks'];
+  const settingsVersion={format:'glyphbeat.settings',version:2};
+  const settingsV1Keys=['style','key','bpm','bars','filter','complexity','master','voices','tracks'];
+  const settingsV2Keys=[...settingsV1Keys,'variation'];
   const voiceNames=names.slice(0,3);
   function settingsError() { return new TypeError('Invalid Glyphbeat settings.'); }
   function settingsRecord(value,keys) {
@@ -1114,8 +1125,8 @@ for (let i = 0; i < 12; i++) {
     if (!Number.isInteger(value) || value<min || value>max) throw settingsError();
     return value===0?0:value;
   }
-  function settingsState(state) {
-    settingsRecord(state,settingsKeys);
+  function settingsState(state,version) {
+    settingsRecord(state,version===1?settingsV1Keys:settingsV2Keys);
     if (!['ambient','classical','jazz','electronic','minimal','lofi','synthwave','chiptune','dnb','bossa','cinematic','glyphbeat'].includes(state.style) ||
         ![4,8,16].includes(state.bars)) throw settingsError();
     settingsRecord(state.voices,voiceNames);
@@ -1135,10 +1146,10 @@ for (let i = 0; i < 12; i++) {
     return {style:state.style,key:state.key==='auto'?'auto':settingsInteger(state.key,0,11),
       bpm:settingsInteger(state.bpm,50,200),bars:state.bars,filter:settingsInteger(state.filter,0,100),
       complexity:settingsInteger(state.complexity,0,100),master:settingsInteger(state.master,0,100),
-      voices,tracks};
+      voices,tracks,...(version===1?{}:{variation:settingsInteger(state.variation,0,999)})};
   }
   function encodeSettings(state) {
-    return JSON.stringify({...settingsVersion,...settingsState(state)},null,2);
+    return JSON.stringify({...settingsVersion,...settingsState(state,settingsVersion.version)},null,2);
   }
   function decodeSettings(text) {
     if (typeof text!=='string' || text.length>SETTINGS_MAX_BYTES ||
@@ -1159,10 +1170,11 @@ for (let i = 0; i < 12; i++) {
         keys.add(key);
       }
     }
-    settingsRecord(parsed,['format','version',...settingsKeys]);
+    if (parsed?.format!==settingsVersion.format || (parsed.version!==1 && parsed.version!==settingsVersion.version))
+      throw settingsError();
+    settingsRecord(parsed,['format','version',...(parsed.version===1?settingsV1Keys:settingsV2Keys)]);
     const {format,version,...state}=parsed;
-    if (format!==settingsVersion.format || version!==settingsVersion.version) throw settingsError();
-    return settingsState(state);
+    return settingsState(state,version);
   }
   return {snapshot,SETTINGS_MAX_BYTES,encodeSettings,decodeSettings};
 });
@@ -1702,8 +1714,10 @@ for (let i = 0; i < 12; i++) {
     }
     // Match the source scheduler's clock and note bounds, not the painted playhead.
     const now=context.currentTime, start=player.startedAt;
+    const pass=player.activePass;
     let match=null;
     for (const n of raw?score.raw:score.tracks.melody) {
+      if (pass && !audio.includesScheduledOnset(n.beat,pass.startBeat,pass.endBeat)) continue;
       const onset=start+n.beat*60/score.bpm;
       if (now>=onset && now<onset+n.duration*60/score.bpm &&
         (!match || n.beat>match.beat || (n.beat===match.beat && n.sourceIndex<match.sourceIndex))) match=n;
@@ -1737,7 +1751,7 @@ for (let i = 0; i < 12; i++) {
   }
   function settingsStatus(text) { $('settingsFileStatus').textContent=text; }
   function saveSettings() {
-    const {style,key,bpm,bars,filter,complexity,instruments:voices}=options();
+    const {style,key,bpm,bars,filter,complexity,variation,instruments:voices}=options();
     const tracks=Object.fromEntries(MIX_NAMES.map(name=>[name,{
       enabled:$(name+'Enabled').checked,level:Number($(name+'MixLevel').value),
       mute:$(name+'MixMute').checked,solo:$(name+'MixSolo').checked
@@ -1745,7 +1759,8 @@ for (let i = 0; i < 12; i++) {
     try {
       const effectiveBpm=Math.round(Math.min(200,Math.max(50,bpm||engine.STYLES[style]?.bpm)));
       const json=scoreExport.encodeSettings({style,key:key==='auto'?'auto':Number(key),
-        bpm:effectiveBpm,bars,filter,complexity,master:Math.round(volume()*100),voices,tracks});
+        bpm:effectiveBpm,bars,filter,complexity,master:Math.round(volume()*100),voices,tracks,
+        variation:Math.round(Math.min(999,Math.max(0,Number.isFinite(variation)?variation:0)))});
       download(json,'application/json','settings.json');
       settingsStatus('Settings download started.');
     } catch { settingsStatus('Could not save these settings.'); }
@@ -1770,6 +1785,8 @@ for (let i = 0; i < 12; i++) {
       return;
     }
     for (const name of ['style','key','bpm','bars','filter','complexity']) $(name).value=String(state[name]);
+    // Older settings files don't carry a seed; leave the current one alone.
+    if (Object.hasOwn(state,'variation')) $('variation').value=String(state.variation);
     sliderUpdated('filter');sliderUpdated('complexity');
     for (const name of voiceTracks) $(name+'Voice').value=state.voices[name];
     for (const name of MIX_NAMES) {
@@ -1908,14 +1925,14 @@ for (let i = 0; i < 12; i++) {
       for (const n of MIX_NAMES) { trackShapes[n]='pixel'; trackCustomColors[n]=null; if($(n+'Shape')) $(n+'Shape').value='pixel'; }
       syncStyleSwatches();draw();
     });
-    $('loopEnabled')?.addEventListener('change',()=>{draw();if(player.playing){const wasRaw=playbackMode==='raw';halt();play(wasRaw);}});
+    $('loopEnabled')?.addEventListener('change',()=>{draw();if(player.playing||starting){const wasRaw=playbackMode==='raw';halt();play(wasRaw);}});
     $('loopStartBar')?.addEventListener('change',()=>{
       if (Number($('loopEndBar').value)<Number($('loopStartBar').value)) $('loopEndBar').value=$('loopStartBar').value;
-      draw();if(player.playing){const wasRaw=playbackMode==='raw';halt();play(wasRaw);}
+      draw();if(player.playing||starting){const wasRaw=playbackMode==='raw';halt();play(wasRaw);}
     });
     $('loopEndBar')?.addEventListener('change',()=>{
       if (Number($('loopEndBar').value)<Number($('loopStartBar').value)) $('loopStartBar').value=$('loopEndBar').value;
-      draw();if(player.playing){const wasRaw=playbackMode==='raw';halt();play(wasRaw);}
+      draw();if(player.playing||starting){const wasRaw=playbackMode==='raw';halt();play(wasRaw);}
     });
     $('clearStartBtn')?.addEventListener('click',()=>setStartMarker(0));
     $('arrangerReset')?.addEventListener('click',()=>{if(!baseScore)return;arrangement=defaultArrangement(baseScore.bars);rebuildFromArrangement();});

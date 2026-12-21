@@ -908,6 +908,31 @@ const percussion=()=>({beats:4,bpm:120,instruments:{},tracks:{melody:[],chords:[
   {track:'drums',pitch:42,beat:1.5,duration:.1,velocity:60,kind:'hat'}
 ]}});
 
+test('settings import cancels pending Raw and Composition playback with Live edit enabled',async t=>{
+  const {contexts}=installAudio(t,{autoResume:false});
+  const {encodeSettings}=modules['../src/score-export.js'];
+  const file=settingsFile(encodeSettings(settingsFixture({variation:907})));
+  for (const button of ['play','rawPreview']) {
+    const ui=transportHarness({useRealPlayer:true});
+    ui.element('liveEdit').checked=true;ui.element('variation').value='0';
+    const pending=ui.click(button),ctx=contexts.at(-1);
+    try {
+      assert.equal(ctx.resumes.length,1);
+      await pickSettings(ui,file);
+      assert.equal(ui.element('variation').value,'907');
+      ctx.resumes[0].resolve();await pending;
+      assert.equal(ctx.resumes.length,1);
+      assert.equal(ctx.nodes.length,0);
+      assert.equal(ui.player.playing,false);
+      assert.equal(ui.player.activePass,null);
+    } finally {
+      ui.click('stop');
+      for (const resume of ctx.resumes) resume.resolve();
+      await pending;
+    }
+  }
+});
+
 test('stop during a suspended audio resume cannot start delayed playback',async t=>{
   const {contexts}=installAudio(t,{autoResume:false}), player=new Player();t.after(()=>player.stop());
   const pending=player.play(tone());player.stop();contexts[0].resumes[0].resolve();
@@ -968,6 +993,93 @@ function playbackTimers(t) {
   }
   return {pending,fire};
 }
+for (const action of ['Stop','natural retirement']) {
+  test(`loop tail disconnects correctly on ${action}`,async t=>{
+    const {contexts}=installAudio(t),{pending,fire}=playbackTimers(t),player=new Player();
+    const score={beats:16,bpm:120,instruments:{melody:'sine'},tracks:{melody:[
+      {track:'melody',pitch:60,beat:0,duration:.2,velocity:90},
+      {track:'melody',pitch:67,beat:3.5,duration:2.5,velocity:85}],
+      chords:[],bass:[],drums:[]}};
+    try {
+      await player.play(score,{},.2,{},0,{startBeat:0,endBeat:4});
+      const ctx=contexts[0],previous=player.graph,nodes=[...previous.nodes],late=player.sources.at(-1);
+      ctx.currentTime=player.startedAt+2.02;fire(player.timeout);
+      const current=player.graph,retirement=[...pending].find(([,timer])=>timer.delay===180);
+      assert.ok(retirement,'a natural 180-ms retirement remains scheduled after wrap');
+      assert.notEqual(previous,current);
+      assert.equal(previous.disposed,false);
+      assert.ok(nodes.every(node=>!node.disconnected));
+      const [id,{callback}]=retirement,stopCount=late.stops.length;
+      if(action==='Stop') {
+        player.stop();
+        assert.equal(current.disposed,true);
+        assert.equal(player.playing,false);
+        assert.equal(pending.size,0);
+        player.stop();callback(); // Repeated stop and stale cleanup must be harmless.
+      } else {
+        fire(id);
+        assert.equal(player.graph,current);
+        assert.equal(current.disposed,false);
+        assert.equal(player.playing,true);
+        assert.equal(pending.size,1);
+      }
+      assert.equal(previous.disposed,true);
+      assert.ok(nodes.every(node=>node.disconnected));
+      assert.equal(late.stops.length,stopCount+1);
+      assert.equal(late.stops.at(-1),0);
+    } finally {player.stop();}
+  });
+}
+
+for (const [button,mode] of [['play','Composition'],['rawPreview','Raw']]) {
+  test(`source trace follows the actual ${mode} loop pass`,async t=>{
+    const {contexts}=installAudio(t),{fire}=playbackTimers(t);
+    const ui=transportHarness({useRealPlayer:true}),editor=ui.element('sourceText'),roll=ui.element('pianoRoll'),selections=[];
+    try {
+      editor.value='A';editor.setSelectionRange=(...span)=>selections.push(span);
+      ui.element('style').value='ambient';ui.element('key').value='C';ui.element('bpm').value='82';
+      for(const n of ['chords','bass','drums'])ui.element(n+'Enabled').checked=false;
+      ui.click('generate');ui.element('loopEnabled').checked=true;
+      ui.element('loopStartBar').value='1';ui.element('loopEndBar').value='1';
+      roll.getBoundingClientRect=()=>({left:0,width:800,height:0});
+      roll.events.click({clientX:47.75});await ui.click(button); // .25 in the 16-beat score
+      const ctx=contexts[0];
+      const showAt=beat=>{ctx.currentTime=ui.player.startedAt+beat*60/82;ui.click('showSourceNote');};
+      showAt(.26);assert.equal(ui.player.sources.length,0);
+      assert.deepEqual(selections,[]);assert.match(ui.element('sourceTraceMessage').textContent,/No active source note/);
+      ctx.currentTime=ui.player.startedAt+4*60/82+.01;fire(ui.player.timeout);
+      showAt(.01);assert.equal(ui.player.sources.length,1);assert.deepEqual(selections,[[0,1]]);
+    } finally {ui.click('stop');}
+  });
+}
+
+for (const [button,mode] of [['play','Composition'],['rawPreview','Raw']]) {
+  test(`changing the loop while a ${mode} seek is pending supersedes the old range`,async t=>{
+    const {contexts}=installAudio(t,{autoResume:false}),{fire}=playbackTimers(t);
+    const ui=transportHarness({useRealPlayer:true}),roll=ui.element('pianoRoll');
+    try {
+      ui.element('sourceText').value='A';ui.element('style').value='ambient';
+      ui.element('key').value='C';ui.element('bpm').value='82';
+      ui.click('generate');ui.element('loopEnabled').checked=true;
+      ui.element('loopStartBar').value='1';ui.element('loopEndBar').value='1';
+      roll.getBoundingClientRect=()=>({left:0,width:800,height:0});
+      const first=ui.click(button),ctx=contexts[0];ctx.resumes[0].resolve();await first;
+      ctx.currentTime=4;roll.events.click({clientX:47.75});
+      const oldSeek=ctx.resumes[1];
+      ui.element('loopStartBar').value='2';ui.element('loopStartBar').events.change();
+      assert.equal(ui.element('loopEndBar').value,'2');
+      assert.equal(ctx.resumes.length,3,'changing loop during a seek replaces the pending request');
+      ctx.resumes[2].resolve();await Promise.resolve();await Promise.resolve();
+      oldSeek.resolve();await Promise.resolve();await Promise.resolve();
+      const beat=()=>Math.round((ctx.currentTime+.06-ui.player.startedAt)*82/60*1000)/1000;
+      assert.equal(beat(),4);
+      ctx.currentTime=ui.player.startedAt+8*60/82+.01;fire(ui.player.timeout);
+      assert.equal(beat(),4);
+      assert.equal(ui.player.playing,true);
+    } finally {ui.click('stop');}
+  });
+}
+
 test('natural completion cleans the graph before notifying the UI',async t=>{
   const {contexts}=installAudio(t), player=new Player();t.after(()=>player.stop());
   const {pending,fire}=playbackTimers(t);let count=0;
@@ -1230,7 +1342,7 @@ test('WAV encoder preserves silence, stereo layout and signed amplitude limits',
 }
 
 // Exercise actual UI event handlers with a deferred audio player and minimal DOM.
-function transportHarness({ canvasUnavailable=false,settingsCodec={} } = {}) {
+function transportHarness({ canvasUnavailable=false,settingsCodec={},useRealPlayer=false } = {}) {
   const elements=new Map(), pending=[], wavPending=[], midiArgs=[], downloads=[];
   const values={sourceText:'abc',filter:'65',complexity:'50',style:'cinematic',key:'auto',bpm:'100',bars:'4'};
   const element=id=>{
@@ -1252,7 +1364,8 @@ function transportHarness({ canvasUnavailable=false,settingsCodec={} } = {}) {
   const win={TextMusicEngine:modules['../src/engine.js'],TextMusicMidi:{
       exportMidi(score){midiArgs.push(score);return modules['../src/midi.js'].exportMidi(score);}
     },
-    TextMusicAudio:{...modules['../src/audio.js'],Player:FakePlayer,
+    TextMusicAudio:{...modules['../src/audio.js'],
+      Player:useRealPlayer?class extends modules['../src/audio.js'].Player {constructor(){super();player=this;}}:FakePlayer,
       renderWav(...args){return new Promise(resolve=>wavPending.push({args,finish:()=>resolve(new Blob(['test']))}));}},
     GlyphbeatExport:{...modules['../src/score-export.js'],...settingsCodec},addEventListener(){}};
   const doc={getElementById:element,querySelector:element,hidden:false,events:{},
@@ -1530,18 +1643,12 @@ test('one mixer disclosure reveals four native accessible controls without repla
 
 const settingsTracks=['melody','chords','bass','drums'];
 function settingsFixture(overrides={}){
-  return {style:'jazz',key:'auto',bpm:133,bars:16,filter:0,complexity:0,master:0,
+  return {style:'jazz',key:'auto',bpm:133,bars:16,filter:0,complexity:0,master:0,variation:271,
     voices:{melody:'sine',chords:'',bass:'square'},tracks:Object.fromEntries(settingsTracks.map((name,i)=>
       [name,{enabled:i!==1,level:i===0?0:31,mute:i===2,solo:i===3}])),...overrides};
 }
-function settingsMock(){
-  return {SETTINGS_MAX_BYTES:4096,
-    encodeSettings:state=>JSON.stringify({format:'glyphbeat.settings',version:1,...state}),
-    decodeSettings:text=>{
-      const {format,version,...state}=JSON.parse(text);
-      if (format!=='glyphbeat.settings'||version!==1) throw new Error('Invalid fixture');
-      return state;
-    }};
+function settingsCodecCopy(){
+  return {...modules['../src/score-export.js']};
 }
 function settingsFile(text){
   const bytes=new TextEncoder().encode(text);
@@ -1552,7 +1659,7 @@ function pickSettings(ui,file){
   return picker.events.change();
 }
 test('explicit settings file applies all controls without starting playback or carrying text or notes',async()=>{
-  const settingsCodec=settingsMock(),ui=transportHarness({settingsCodec});
+  const settingsCodec=settingsCodecCopy(),ui=transportHarness({settingsCodec});
   assert.match(appHtml,/<input id="settingsFile" type="file"[^>]*hidden>/);
   assert.match(appHtml,/<p [^>]*id="settingsFileStatus" role="status"/);
   assert.equal(ui.element('settingsFiles').hidden,false);
@@ -1564,7 +1671,7 @@ test('explicit settings file applies all controls without starting playback or c
   await pickSettings(ui,settingsFile(settingsCodec.encodeSettings(state)));
   assert.equal(ui.element('settingsFile').value,'');
   assert.equal(ui.player.playing,false);assert.equal(ui.pending.length,1);
-  for(const field of ['style','key','bpm','bars','filter','complexity'])
+  for(const field of ['style','key','bpm','bars','filter','complexity','variation'])
     assert.equal(ui.element(field).value,String(state[field]));
   assert.equal(ui.element('volume').value,0);assert.equal(ui.element('volumeNumber').value,0);
   assert.equal(ui.element('melodyMixLevel').attrs['aria-valuetext'],'0 percent');
@@ -1579,28 +1686,68 @@ test('explicit settings file applies all controls without starting playback or c
   ui.click('saveSettings');assert.deepEqual(settingsCodec.decodeSettings(await ui.downloads[1].text()),inC);
 });
 
+test('settings v2 restores the exact seeded music and v1 leaves the current seed alone',async()=>{
+  const ui=transportHarness(), source='Lluvia suave. La lluvia vuelve.';
+  ui.element('sourceText').value=source;
+  for(const [id,value] of Object.entries({style:'ambient',key:'auto',bpm:'82',variation:'271'}))
+    ui.element(id).value=value;
+  ui.focus('sourceText');
+  const first=ui.click('play'), before=ui.pending.at(-1).args[0];
+  ui.pending.at(-1).finish();await first;
+  ui.click('saveSettings');const saved=await ui.downloads.at(-1).text();
+  const {variation,...legacy}=JSON.parse(saved);
+  assert.equal(variation,271);
+  assert.equal(legacy.version,2);
+  assert.ok(!saved.includes(source));assert.ok(!saved.includes('"duration"'));
+  ui.element('variation').value='0';
+  const render=async()=>{
+    const run=ui.click('play'), score=ui.pending.at(-1).args[0];
+    ui.pending.at(-1).finish();await run;
+    return score;
+  };
+  ui.click('stop');
+  const zero=await render();
+  assert.notDeepEqual(zero.tracks.melody,before.tracks.melody);
+  const calls=ui.pending.length;
+  await pickSettings(ui,settingsFile(saved));
+  assert.equal(ui.element('variation').value,'271');
+  assert.equal(ui.player.playing,false);
+  assert.equal(ui.pending.length,calls);
+  assert.equal(ui.element('sourceText').value,source);
+  assert.equal(ui.focused(),ui.element('sourceText'));
+  assert.deepEqual(await render(),before);
+  ui.element('variation').value='999';
+  await pickSettings(ui,settingsFile(JSON.stringify({...legacy,version:1})));
+  assert.equal(ui.element('variation').value,'999');
+  assert.equal(ui.player.playing,false);
+  assert.equal(ui.downloads.length,1);
+});
+
 test('invalid settings files never change controls, the source, or active playback',async()=>{
-  const settingsCodec=settingsMock();let decodes=0,oversizeReads=0;
+  const settingsCodec=settingsCodecCopy();let decodes=0,oversizeReads=0;
   const read=settingsCodec.decodeSettings;settingsCodec.decodeSettings=s=>{decodes++;return read(s);};
   const ui=transportHarness({settingsCodec}),preview=ui.click('rawPreview');
   ui.pending[0].finish();await preview;
-  const before=[...['bpm','style','key','sourceText','volume','melodyMixLevel'].map(k=>ui.element(k).value)];
+  ui.element('variation').value='271';
+  const fields=['bpm','style','key','sourceText','volume','melodyMixLevel','variation'];
+  const before=fields.map(k=>ui.element(k).value);
   for (const file of [
     {size:4097,arrayBuffer(){oversizeReads++;throw new Error('Should not read');}},
     {size:1,arrayBuffer:async()=>Uint8Array.of(0xff).buffer},
     settingsFile('{"not":"settings"}'),
+    settingsFile(JSON.stringify({...JSON.parse(settingsCodec.encodeSettings(settingsFixture())),variation:1000})),
     {size:1,arrayBuffer:async()=>{throw new Error('File unavailable');}},
   ]){
     await pickSettings(ui,file);
-    assert.deepEqual(['bpm','style','key','sourceText','volume','melodyMixLevel'].map(k=>ui.element(k).value),before);
+    assert.deepEqual(fields.map(k=>ui.element(k).value),before);
     assert.match(ui.element('settingsFileStatus').textContent,/Choose|Could not load/);
     assert.equal(ui.player.playing,true);assert.equal(ui.pending.length,1);
   }
-  assert.equal(oversizeReads,0);assert.equal(decodes,1);
+  assert.equal(oversizeReads,0);assert.equal(decodes,2);
 });
 
 test('older settings reads cannot replace the latest selection or warn after a new picker opens',async()=>{
-  const settingsCodec=settingsMock(),ui=transportHarness({settingsCodec});
+  const settingsCodec=settingsCodecCopy(),ui=transportHarness({settingsCodec});
   const old=settingsFile(settingsCodec.encodeSettings(settingsFixture({bpm:122})));
   let settle;
   const first=pickSettings(ui,{size:old.size,arrayBuffer:()=>new Promise(resolve=>{settle=resolve;})});
@@ -1664,7 +1811,7 @@ test('WAV captures a fresh mix while MIDI and score snapshots retain arrangement
 test('privacy rules reject known metadata and source leaks',()=>{ assert.equal(selfTest().ok,true); });
 function sampleSettings() {
   const standard={enabled:true,level:100,mute:false,solo:false};
-  return {style:'ambient',key:'auto',bpm:50,bars:4,filter:0,complexity:0,master:0,
+  return {style:'ambient',key:'auto',bpm:50,bars:4,filter:0,complexity:0,master:0,variation:0,
     voices:{melody:'',chords:'square',bass:''},tracks:{melody:{...standard,level:0},
       chords:{...standard,mute:true,solo:true},bass:{...standard,enabled:false},
       drums:{...standard,level:0,solo:true}}};
@@ -1677,7 +1824,7 @@ test('settings preserve defaults, zero values and a silent mix without carrying 
   assert.deepEqual(restored,before);
   assert.equal(encodeSettings(restored),text);
   assert.deepEqual(Object.keys(JSON.parse(text)),
-    ['format','version','style','key','bpm','bars','filter','complexity','master','voices','tracks']);
+    ['format','version','style','key','bpm','bars','filter','complexity','master','voices','tracks','variation']);
   const enabled=Object.fromEntries(Object.entries(restored.tracks).map(([name,track])=>[name,track.enabled]));
   const mixer=Object.fromEntries(Object.entries(restored.tracks).map(([name,track])=>[name,{...track,volume:track.level/100}]));
   assert.deepEqual(resolveTrackMix(enabled,mixer),{melody:0,chords:0,bass:0,drums:0});
@@ -1690,12 +1837,14 @@ test('settings decoder accepts only a bounded strict versioned document',()=>{
   const {SETTINGS_MAX_BYTES,encodeSettings,decodeSettings}=modules['../src/score-export.js'];
   const state=sampleSettings(), text=encodeSettings(state), value=JSON.parse(text);
   const literal='x'.repeat(11);
-  const invalidEnvelopes=[{format:'glyphbeat.score'},{version:2},{version:'1'},{key:'0'},
+  const invalidEnvelopes=[{format:'glyphbeat.score'},{version:3},{version:1},{version:'2'},{key:'0'},
+    ...[-1,1000,271.5,'271',null].map(variation=>({variation})),
     {master:'0'},{master:101},{bpm:50.1},{bars:7},{style:'not-a-style'},
     {voices:{...value.voices,melody:'wave'}},{tracks:{...value.tracks,drums:{...value.tracks.drums,mute:0}}},
     {tracks:{...value.tracks,drums:{...value.tracks.drums,level:-1}}},{sourceText:literal}];
   for (const delta of invalidEnvelopes) assert.throws(()=>decodeSettings(JSON.stringify({...value,...delta})));
   for (const invalid of [
+    text.replace('"variation": 0','"variation": 0, "\\u0076ariation": 1'),
     text.replace('"master": 0','"master": 0, "master": 0'),
     text.replace('"master": 0','"master": 0, "\\u006daster": 0'),
     text.replace('"level": 0','"level": 0, "level": 5'),
@@ -1705,6 +1854,12 @@ test('settings decoder accepts only a bounded strict versioned document',()=>{
   assert.deepEqual(decodeSettings(text+' '.repeat(SETTINGS_MAX_BYTES-text.length)),state);
   assert.throws(()=>encodeSettings({...state,sourceText:literal}));
   assert.equal(encodeSettings(state),text);
+  assert.equal(decodeSettings(encodeSettings({...state,variation:999})).variation,999);
+  const {variation,...legacy}=state;
+  const v1={format:'glyphbeat.settings',version:1,...legacy};
+  assert.deepEqual(decodeSettings(JSON.stringify(v1)),legacy);
+  assert.throws(()=>decodeSettings(JSON.stringify({...v1,version:2})));
+  assert.throws(()=>decodeSettings(JSON.stringify({...v1,variation})));
 });
 test('default score export allowlists musical data and never carries input metadata',()=>{
   const sentinel='PRIVATE_SYNTHETIC_SENTINEL_9';
