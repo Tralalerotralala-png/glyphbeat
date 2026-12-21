@@ -1342,7 +1342,7 @@ test('WAV encoder preserves silence, stereo layout and signed amplitude limits',
 }
 
 // Exercise actual UI event handlers with a deferred audio player and minimal DOM.
-function transportHarness({ canvasUnavailable=false,settingsCodec={},useRealPlayer=false } = {}) {
+function transportHarness({ canvasUnavailable=false,settingsCodec={},useRealPlayer=false,arranger=false } = {}) {
   const elements=new Map(), pending=[], wavPending=[], midiArgs=[], downloads=[];
   const values={sourceText:'abc',filter:'65',complexity:'50',style:'cinematic',key:'auto',bpm:'100',bars:'4'};
   const element=id=>{
@@ -1368,8 +1368,16 @@ function transportHarness({ canvasUnavailable=false,settingsCodec={},useRealPlay
       Player:useRealPlayer?class extends modules['../src/audio.js'].Player {constructor(){super();player=this;}}:FakePlayer,
       renderWav(...args){return new Promise(resolve=>wavPending.push({args,finish:()=>resolve(new Blob(['test']))}));}},
     GlyphbeatExport:{...modules['../src/score-export.js'],...settingsCodec},addEventListener(){}};
+  const dynamic=()=>({children:[],events:{},style:{},classList:{add(){},remove(){}},
+    append(...items){this.children.push(...items);},appendChild(item){this.children.push(item);},
+    setAttribute(){},addEventListener(name,fn){this.events[name]=fn;},click(){this.events.click?.();},remove(){}});
+  if(arranger){
+    const list=element('barArrangerList');list.children=[];
+    list.appendChild=item=>list.children.push(item);
+    Object.defineProperty(list,'innerHTML',{set(){list.children=[];}});
+  }
   const doc={getElementById:element,querySelector:element,hidden:false,events:{},
-    body:{appendChild(){}},createElement(){return {click(){},remove(){}};},
+    body:{appendChild(){}},createElement(){return arranger?dynamic():{click(){},remove(){}};},
     addEventListener(k,fn){this.events[k]=fn;}};
   const mockUrl={createObjectURL(blob){downloads.push(blob);return 'blob:mock';},revokeObjectURL(){}};
   const opening='<script id="glyphbeat-app">',start=appHtml.indexOf(opening)+opening.length;
@@ -1982,4 +1990,20 @@ test('closing the mixer only returns focus from a hidden row, without changing p
   assert.equal(returns,1);assert.equal(ui.focused(),ui.element('sourceText'));
   assert.equal(ui.player.playing,true);assert.equal(ui.pending.length,1);
   assert.equal(ui.element('bassMixLevel').value,'100');
+});
+
+test('per-bar melody mute preserves backing playback and exports',async()=>{
+  const ui=transportHarness({arranger:true}),list=ui.element('barArrangerList');
+  for(let i=0;i<4;i++)list.children[i].children[2].children[0].click();
+  assert.equal(ui.element('play').disabled,false);
+  assert.equal(ui.element('rawPreview').disabled,true);
+  assert.equal(ui.element('transportStatus').textContent,'Ready to play');
+  const playing=ui.click('play');
+  const score=ui.pending[0].args[0];
+  assert.equal(score.raw.length,0);
+  assert.ok(score.tracks.chords.length+score.tracks.bass.length+score.tracks.drums.length>0);
+  ui.pending[0].finish();await playing;
+  ui.click('midiExport');
+  assert.equal(ui.midiArgs.length,1);
+  assert.ok(ui.midiArgs[0].tracks.chords.length+ui.midiArgs[0].tracks.bass.length+ui.midiArgs[0].tracks.drums.length>0);
 });

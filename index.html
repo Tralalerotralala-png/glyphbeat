@@ -1308,6 +1308,12 @@ for (let i = 0; i < 12; i++) {
     score=applyArrangement(baseScore,arrangement);
     if (startBeat>=score.beats) startBeat=0;
     syncLoopSelects();
+    const hasScore=hasScoreContent(score);
+    $('rawPreview').disabled=!score.raw.length;
+    $('midiExport').disabled=!hasScore;
+    $('wavExport').disabled=rendering||!hasScore;
+    $('jsonExport').disabled=!hasScore;
+    $('outputStatus').textContent=hasScore?'READY':'EMPTY';
     for (const name of MIX_NAMES) $(name+'Count').textContent=score.tracks[name].length;
     $('statNotes').textContent=score.stats.noteCount;
     $('statDuration').textContent=Math.round(score.stats.durationSeconds)+'s';
@@ -1315,7 +1321,7 @@ for (let i = 0; i < 12; i++) {
     syncMixAvailability();
     renderArranger();
     draw();
-    if (wasPlaying && score.raw.length && (wasRaw || hasPlayableMix(score))) {
+    if (wasPlaying && (wasRaw ? score.raw.length : hasPlayableMix(score))) {
       const prevStart=startBeat;
       startBeat=Math.max(0,Math.min(score.beats-0.25,curBeat));
       play(wasRaw);
@@ -1383,6 +1389,9 @@ for (let i = 0; i < 12; i++) {
     for (const name of MIX_NAMES) $(name+'Mix').hidden=!open;
   }
   // A checked track can still be empty (e.g. backing at zero filtering).
+  function hasScoreContent(full=score) {
+    return !!full && (full.raw.length>0 || MIX_NAMES.some(name=>full.tracks[name].length>0));
+  }
   function hasPlayableMix(full=score) {
     const gains=audio.resolveTrackMix(tracksEnabled(),trackMixer());
     return !!full && MIX_NAMES.some(name=>gains[name]>0 && full.tracks[name].length>0);
@@ -1390,7 +1399,7 @@ for (let i = 0; i < 12; i++) {
   function syncMixAvailability() {
     const playable=hasPlayableMix();
     $('play').disabled=!playable;
-    if (!playbackMode && score) $('transportStatus').textContent=!score.raw.length?'Enter some text to compose':
+    if (!playbackMode && score) $('transportStatus').textContent=!hasScoreContent()?'Enter some text to compose':
       playable?'Ready to play':
       MIX_NAMES.some(name=>$(name+'Enabled').checked && score.tracks[name].length>0)?
         'No audible tracks. Check mutes, solos and levels.':'Enable a track with notes to play the composition';
@@ -1487,16 +1496,16 @@ for (let i = 0; i < 12; i++) {
       syncMixAvailability();
       renderArranger();
       $('rawPreview').disabled=!score.raw.length;
-      $('midiExport').disabled=!score.raw.length;
-      $('wavExport').disabled=rendering||!score.raw.length;
-      $('jsonExport').disabled=!score.raw.length;
-      $('outputStatus').textContent=score.raw.length?'READY':'EMPTY';
+      $('midiExport').disabled=!hasScoreContent();
+      $('wavExport').disabled=rendering||!hasScoreContent();
+      $('jsonExport').disabled=!hasScoreContent();
+      $('outputStatus').textContent=hasScoreContent()?'READY':'EMPTY';
       syncStyleSwatches();
       draw();
       setMessage(score.sourceLength > score.stats.usedCharacters ?
         `Analyzed ${score.stats.usedCharacters} sampled symbols from ${score.sourceLength}.`:
         'Score generated locally. '+score.stats.uniqueMotifs+' recurring motif(s) detected. White-outline notes show raw pitches.');
-      if (wasPlaying && score.raw.length && (wasRaw || hasPlayableMix(score))) {
+      if (wasPlaying && (wasRaw ? score.raw.length : hasPlayableMix(score))) {
         const prevStart=startBeat;
         startBeat=Math.max(0,Math.min(score.beats-0.25,curBeat));
         play(wasRaw);
@@ -1511,7 +1520,7 @@ for (let i = 0; i < 12; i++) {
   }
   function freshScore() {
     if (dirty || lastSource!==$('sourceText').value || lastOptions!==JSON.stringify(options())) regenerate();
-    return score && score.raw.length ? score : null;
+    return hasScoreContent(score) ? score : null;
   }
   // Strip source-bearing metadata from the raw preview score, not only exports.
   function rawPreviewScore(full) {
@@ -1634,7 +1643,7 @@ for (let i = 0; i < 12; i++) {
     }
     ctx.fillStyle=isLight?'#464c56':'#8998af';ctx.textAlign='center';ctx.font='9px ui-monospace,monospace';
     ctx.fillText('BAR → (CLICK TO SET START)',W/2,H-7);
-    if (!score.raw.length) {
+    if (!hasScoreContent(score)) {
       ctx.fillStyle=isLight?'#5b6069':'#8796ab';ctx.font='13px ui-sans-serif,sans-serif';
       ctx.fillText('Paste text or code to produce a score',W/2,H/2);
     }
@@ -1675,7 +1684,7 @@ for (let i = 0; i < 12; i++) {
       if (same) return;
     }
     const full=freshScore();
-    if (!full || (!raw && !hasPlayableMix(full))) return;
+    if (!full || (raw ? !full.raw.length : !hasPlayableMix(full))) return;
     if (startBeat>=full.beats) startBeat=0;
     const preview=raw?rawPreviewScore(full):full;
     const request=++playRequest;
@@ -1821,7 +1830,7 @@ for (let i = 0; i < 12; i++) {
       download(blob,'audio/wav','wav');
       setMessage('WAV file exported successfully ('+(blob.size/1024/1024).toFixed(1)+' MB).');
     } catch(e) {setMessage('WAV export failed: '+e.message,true);}
-    finally {rendering=false;$('wavExport').disabled=!score||!score.raw.length;$('wavExport').innerHTML='AUDIO <span>.wav</span>';}
+    finally {rendering=false;$('wavExport').disabled=!hasScoreContent(score);$('wavExport').innerHTML='AUDIO <span>.wav</span>';}
   }
   function exportJson() {
     if (!freshScore()) return;
