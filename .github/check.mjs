@@ -1343,7 +1343,7 @@ test('WAV encoder preserves silence, stereo layout and signed amplitude limits',
 
 // Exercise actual UI event handlers with a deferred audio player and minimal DOM.
 function transportHarness({ canvasUnavailable=false,settingsCodec={},useRealPlayer=false,arranger=false } = {}) {
-  const elements=new Map(), pending=[], wavPending=[], midiArgs=[], downloads=[];
+  const elements=new Map(), pending=[], wavPending=[], mp3Pending=[], midiArgs=[], downloads=[];
   const values={sourceText:'abc',filter:'65',complexity:'50',style:'cinematic',key:'auto',bpm:'100',bars:'4'};
   const element=id=>{
     if (!elements.has(id)) elements.set(id,{value:values[id]??'',checked:true,style:{setProperty(){}},
@@ -1366,7 +1366,8 @@ function transportHarness({ canvasUnavailable=false,settingsCodec={},useRealPlay
     },
     TextMusicAudio:{...modules['../src/audio.js'],
       Player:useRealPlayer?class extends modules['../src/audio.js'].Player {constructor(){super();player=this;}}:FakePlayer,
-      renderWav(...args){return new Promise(resolve=>wavPending.push({args,finish:()=>resolve(new Blob(['test']))}));}},
+      renderWav(...args){return new Promise(resolve=>wavPending.push({args,finish:()=>resolve(new Blob(['test']))}));},
+      renderMp3(...args){return new Promise(resolve=>mp3Pending.push({args,finish:()=>resolve(new Blob(['mp3'],{type:'audio/mpeg'}))}));}},
     GlyphbeatExport:{...modules['../src/score-export.js'],...settingsCodec},addEventListener(){}};
   const dynamic=()=>({children:[],events:{},style:{},classList:{add(){},remove(){}},
     append(...items){this.children.push(...items);},appendChild(item){this.children.push(item);},
@@ -1382,7 +1383,7 @@ function transportHarness({ canvasUnavailable=false,settingsCodec={},useRealPlay
   const mockUrl={createObjectURL(blob){downloads.push(blob);return 'blob:mock';},revokeObjectURL(){}};
   const opening='<script id="glyphbeat-app">',start=appHtml.indexOf(opening)+opening.length;
   Function('window','document','requestAnimationFrame','cancelAnimationFrame','URL',appHtml.slice(start,appHtml.indexOf('</script>',start)))(win,doc,()=>1,()=>{},mockUrl);
-  return {element,pending,wavPending,midiArgs,downloads,player,click:id=>element(id).events.click(),
+  return {element,pending,wavPending,mp3Pending,midiArgs,downloads,player,click:id=>element(id).events.click(),
     focus:id=>{doc.activeElement=element(id);}, focused:()=>doc.activeElement,
     setHidden(value){doc.hidden=value;doc.events.visibilitychange?.();}};
 }
@@ -1894,7 +1895,7 @@ test('repository layout, runtime network policy, and reachable identities are pr
 
 test('index exposes the core composition controls and runtime sections',()=>{
   assert.match(appHtml,/^\s*<!doctype html>/i);
-  for (const id of ['sourceText','generate','pianoRoll','play','midiExport','jsonExport']) {
+  for (const id of ['sourceText','generate','pianoRoll','play','midiExport','wavExport','mp3Export','jsonExport']) {
     assert.match(appHtml,new RegExp(`id=["']${id}["']`),`missing #${id}`);
   }
   for (const id of ['glyphbeat-engine','glyphbeat-midi','glyphbeat-audio','glyphbeat-export']) {
@@ -1923,7 +1924,7 @@ test('unavailable canvas displays a fallback without disabling the score',async(
   assert.equal(ui.element('outputStatus').textContent,'READY');
   assert.equal(ui.element('visualFallback').hidden,false);
   assert.equal(ui.element('pianoRoll').attrs['aria-hidden'],'true');
-  for (const id of ['play','rawPreview','midiExport','wavExport','jsonExport'])
+  for (const id of ['play','rawPreview','midiExport','wavExport','mp3Export','jsonExport'])
     assert.equal(ui.element(id).disabled,false,id);
   for (const [id,mode] of [['play','composition'],['rawPreview','raw']]) {
     const pending=ui.click(id);ui.pending.at(-1).finish();await pending;
@@ -2006,4 +2007,138 @@ test('per-bar melody mute preserves backing playback and exports',async()=>{
   ui.click('midiExport');
   assert.equal(ui.midiArgs.length,1);
   assert.ok(ui.midiArgs[0].tracks.chords.length+ui.midiArgs[0].tracks.bass.length+ui.midiArgs[0].tracks.drums.length>0);
+});
+
+test('default genre is Chiptune 8-Bit at 136 BPM in both engine and HTML',()=>{
+  const {generate}=modules['../src/engine.js'];
+  const score=generate('hello world');
+  assert.equal(score.style,'chiptune');
+  assert.equal(score.bpm,136);
+  assert.match(appHtml,/<option value="chiptune" selected>Chiptune 8-Bit<\/option>/);
+  assert.match(appHtml,/<input type="number" id="bpm"[^>]*value="136"/);
+});
+
+test('chiptune uses broken-chord arpeggios, GM square/synth-bass presets, and hardware PeriodicWaves when available',async t=>{
+  const {generate}=modules['../src/engine.js'];
+  const {exportMidi}=modules['../src/midi.js'];
+  const {Player}=modules['../src/audio.js'];
+  const score=generate('player jump coin star level clear',{style:'chiptune',filter:100,complexity:85,bars:4,key:0});
+  assert.ok(score.tracks.chords.length>=score.bars*8);
+  for(let i=1;i<score.tracks.chords.length;i++){
+    const prev=score.tracks.chords[i-1], cur=score.tracks.chords[i];
+    assert.ok(prev.beat+prev.duration<=cur.beat+1e-6,'chiptune arpeggio must stay monophonic');
+  }
+  const midiBytes=exportMidi(score);
+  const programs=[];
+  let cursor=14;
+  for(let tr=0;tr<5;tr++){
+    const size=(midiBytes[cursor+4]*2**24+midiBytes[cursor+5]*2**16+midiBytes[cursor+6]*2**8+midiBytes[cursor+7])>>>0;
+    const end=cursor+8+size;cursor+=8;
+    while(cursor<end){
+      let d=0,b;do{b=midiBytes[cursor++];d=(d<<7)|(b&0x7f);}while(b&0x80);
+      const st=midiBytes[cursor++];
+      if(st===0xff){cursor++;let l=0;do{b=midiBytes[cursor++];l=(l<<7)|(b&0x7f);}while(b&0x80);cursor+=l;}
+      else if((st&0xf0)===0xc0){programs.push(midiBytes[cursor++]);}
+      else cursor+=2;
+    }
+  }
+  assert.deepEqual(programs,[80,80,38]);
+
+  const previous=globalThis.window;
+  let periodicCalls=0, setWaveCalls=0;
+  class Param{constructor(){this.value=0;}setValueAtTime(v){this.value=v;}linearRampToValueAtTime(v){this.value=v;}exponentialRampToValueAtTime(v){this.value=v;}cancelScheduledValues(){}}
+  class Node{constructor(kind){this.kind=kind;for(const k of ['gain','frequency','Q','pan','threshold','knee','ratio','attack','release'])this[k]=new Param();}connect(){return this;}disconnect(){}start(){}stop(){}setPeriodicWave(){setWaveCalls++;}}
+  class WaveCtx{
+    constructor(){this.state='running';this.currentTime=0;this.sampleRate=44100;this.destination={};}
+    createGain(){return new Node('gain');}
+    createDynamicsCompressor(){return new Node('compressor');}
+    createOscillator(){return new Node('oscillator');}
+    createBufferSource(){return new Node('buffer-source');}
+    createBiquadFilter(){return new Node('filter');}
+    createStereoPanner(){return new Node('panner');}
+    createBuffer(c,l,sr){const data=Array.from({length:c},()=>new Float32Array(l));return {length:l,numberOfChannels:c,sampleRate:sr,getChannelData:i=>data[i]};}
+    createPeriodicWave(re,im){periodicCalls++;return {re,im};}
+    resume(){return Promise.resolve();}
+  }
+  globalThis.window={AudioContext:WaveCtx};
+  t.after(()=>{if(previous===undefined)delete globalThis.window;else globalThis.window=previous;});
+  const player=new Player();t.after(()=>player.stop());
+  await player.play(score,{},.2);
+  assert.equal(periodicCalls,3,'cached pulse25, pulse12, and NES triangle waves created once');
+  assert.ok(setWaveCalls>score.tracks.chords.length);
+});
+
+test('euclideanRhythm handles tresillo, boundaries, and rotation',()=>{
+  const {euclideanRhythm}=modules['../src/engine.js'];
+  assert.deepEqual(euclideanRhythm(0,8),Array(8).fill(false));
+  assert.deepEqual(euclideanRhythm(8,8),Array(8).fill(true));
+  const tresillo=euclideanRhythm(3,8);
+  assert.equal(tresillo.length,8);
+  assert.equal(tresillo.filter(Boolean).length,3);
+  const rotated=euclideanRhythm(3,8,1);
+  assert.equal(rotated.filter(Boolean).length,3);
+  assert.notDeepEqual(rotated,tresillo);
+});
+
+test('syntax phrasing articulates breath boundaries without altering raw, and final note resolves to tonic triad',()=>{
+  const {generate}=modules['../src/engine.js'];
+  const src='alpha. beta. gamma. delta. epsilon. zeta. eta. theta.';
+  const raw=generate(src,{filter:0,complexity:0,key:0,bars:8});
+  const phrased=generate(src,{filter:100,complexity:100,key:0,bars:8,style:'classical'});
+  assert.deepEqual(phrased.raw,raw.raw);
+  const last=phrased.tracks.melody.at(-1);
+  const triad=new Set([phrased.scale[0],phrased.scale[2%phrased.scale.length],phrased.scale[4%phrased.scale.length]]);
+  assert.ok(triad.has(((last.pitch-phrased.key)%12+12)%12),'final non-motif melody note must resolve to tonic triad');
+  const breathNotes=phrased.tracks.melody.filter(n=>src[n.sourceIndex+1]==='.');
+  const normalNotes=phrased.tracks.melody.filter(n=>src[n.sourceIndex+1]!=='.' && n!==last);
+  assert.ok(breathNotes.length>0 && normalNotes.length>0);
+  const avg=arr=>arr.reduce((s,n)=>s+n.duration,0)/arr.length;
+  assert.ok(avg(breathNotes)<avg(normalNotes),'punctuation boundaries should articulate shorter durations');
+});
+
+test('MP3 encoder validates input, handles silence/non-finite values, emits valid MPEG-1 Layer III frames, and decodes cleanly',async()=>{
+  const {encodeMp3,renderMp3}=modules['../src/audio.js'];
+  assert.throws(()=>encodeMp3({length:10,numberOfChannels:2,sampleRate:44100.5,getChannelData:()=>new Float32Array(10)}),/positive whole number/);
+  await assert.rejects(renderMp3({beats:4,bpm:120,tracks:{}},{},44100.5),/whole-number MP3 sample rate/);
+
+  const bad={length:1152,numberOfChannels:2,sampleRate:44100,getChannelData:()=>{const a=new Float32Array(1152);a[0]=NaN;a[1]=Infinity;a[2]=-Infinity;return a;}};
+  const silentBlob=encodeMp3(bad,192);
+  assert.equal(silentBlob.type,'audio/mpeg');
+  const sb=new Uint8Array(await silentBlob.arrayBuffer());
+  assert.equal(sb[0],0xff);assert.equal(sb[1]&0xfe,0xfa);
+
+  const sr=44100, N=44100;
+  const L=new Float32Array(N), R=new Float32Array(N);
+  for(let i=0;i<N;i++){L[i]=0.5*Math.sin(2*Math.PI*440*i/sr);R[i]=0.45*Math.sin(2*Math.PI*660*i/sr);}
+  const toneBlob=encodeMp3({length:N,numberOfChannels:2,sampleRate:sr,getChannelData:c=>c===0?L:R},192);
+  const mp3Bytes=new Uint8Array(await toneBlob.arrayBuffer());
+  assert.equal(mp3Bytes[0],0xff);assert.equal(mp3Bytes[1]&0xfe,0xfa);
+  assert.ok(mp3Bytes.length>15000);
+
+  let hasFfmpeg=false;
+  try{execFileSync('ffmpeg',['-version'],{stdio:'ignore'});hasFfmpeg=true;}catch{}
+  if(hasFfmpeg){
+    const decodedBuf=execFileSync('ffmpeg',['-v','error','-i','pipe:0','-f','f32le','pipe:1'],{input:mp3Bytes,maxBuffer:8*1024*1024});
+    const dec=new Float32Array(decodedBuf.buffer,decodedBuf.byteOffset,decodedBuf.byteLength/4);
+    let sig=0,err=0;
+    for(let i=10000;i<30000;i++){sig+=L[i]**2;err+=(L[i]-dec[(i+1057)*2])**2;}
+    const snr=10*Math.log10(sig/err);
+    assert.ok(snr>45,`expected >45 dB tonal SNR, got ${snr.toFixed(2)} dB`);
+  }
+});
+
+test('MP3 export button snapshots the mix and locks both audio export buttons while encoding',async()=>{
+  const ui=transportHarness();
+  ui.element('melodyMixLevel').value='42';ui.element('melodyMixLevel').events.input();
+  const pending=ui.click('mp3Export');
+  assert.equal(ui.mp3Pending.length,1);
+  const [score,enabled,sr,master,mix]=ui.mp3Pending[0].args;
+  assert.equal(enabled.melody,true);assert.ok(score.tracks.melody.length>0);
+  assert.equal(sr,44100);assert.equal(master,.2);assert.equal(mix.melody.volume,.42);
+  assert.equal(ui.element('mp3Export').disabled,true);
+  assert.equal(ui.element('wavExport').disabled,true);
+  ui.mp3Pending[0].finish();await pending;
+  assert.equal(ui.element('mp3Export').disabled,false);
+  assert.equal(ui.element('wavExport').disabled,false);
+  assert.equal(ui.downloads.at(-1).type,'audio/mpeg');
 });
