@@ -31,3 +31,5 @@ Keep the eight-file text-only layout (`index.html`, `icon.svg`, `manifest.webman
 If you find this project useful, optional voluntary support for general open-source development is available via [Ko-fi](https://ko-fi.com/jukenews). Donations are completely optional and never required to use or share Glyphbeat.
 
 [MIT + NO CLAUDE License (`MITNC-1.0`)](LICENSE).
+
+- **[GoFundMe](https://gofund.me/267a0abd9)** — help me pay for my medical bills (optional and never required).
